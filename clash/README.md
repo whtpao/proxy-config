@@ -6,9 +6,11 @@
 
 [下载 rule-scheme.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml) 后，从「配置 → 规则库」导入 Clash YAML 规则方案。也可以在添加配置时用该链接导入，在配置的「规则方案」中选择对应来源。选择自己的节点来源，停用同类覆写，切换到规则模式，再执行「检查配置」。详见 [Mac 使用指南](https://clash.md/zh/guide/macos) 和 [iPhone 使用指南](https://clash.md/zh/guide/ios)。
 
+iPhone 默认选通用版。Mac 上的 Project Clash 如果支持 `PROTOCOL,STUN`，也可下载[增强规则方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml)。两版共用节点选择与域名清单，[国内 WebRTC](#国内-webrtc) 说明了通话例外和验证方法。
+
 - **选节点**。方案使用 [include-all](https://clash.md/zh/guide/config/proxy-groups) 引入所选来源的节点和代理集合。主组和其他 13 组均可选节点，其他组默认跟随「🚀 节点选择」。节点名称应唯一。方案不写入节点、机场地址、凭据、DNS 或 TUN 设置。
 - **分流与更新**。规则顺序与下方脚本的默认分流一致，已展开子规则以便在规则库查看。内置备用规则随方案文件更新。远程 [MRS 规则集](https://clash.md/zh/guide/config/rule-providers) 请求间隔为 12 小时，部分资源更新后需重新激活配置。只导入本地文件时，修改组名或匹配顺序后需重新导入新版方案。
-- **生成方式**。从公开模板读取 `ENABLE_CUSTOM_RULES` 和 `ENABLE_AD_BLOCK`，并用 `AUTO_TEST_INTERVAL_MINUTES` 控制独立前置测速。其余订阅、IPv6 和合并选项仅用于 JS。模板和开关变更时由同一工作流更新两个文件。本地可在仓库根目录运行 `node .github/scripts/build_scheme.cjs` 重新生成。
+- **生成方式**。从公开模板读取 `ENABLE_CUSTOM_RULES` 和 `ENABLE_AD_BLOCK`，并用 `AUTO_TEST_INTERVAL_MINUTES` 控制独立前置测速。其余订阅、IPv6 和合并选项仅用于 JS。模板和开关变更时由同一工作流更新通用版和增强版。本地可在仓库根目录运行 `node .github/scripts/build_scheme.cjs` 重新生成。
 
 ### 独立切换住宅出口的前置节点
 
@@ -72,7 +74,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js
 
 ### 生成脚本如何维护
 
-[生成器](../.github/scripts/build_clash.py) 把设置写入 [template.js](template.js) 的占位行，生成一份可独立运行的 [override.js](override.js)。客户端无需再下载 JSON。修改分流逻辑请编辑模板，直接改生成文件会被覆盖。[工作流](../.github/workflows/clash.yml) 会检查键名、类型和脚本语法，并用模拟订阅验证开关组合。失败时不会自动发布新脚本，设置修正后重新提交即可。
+[生成器](../.github/scripts/build_clash.py) 把设置写入 [template.js](template.js) 的占位行，生成可独立运行的[通用覆写](override.js)和[增强覆写](override-stun.js)。客户端无需再下载 JSON。修改分流逻辑请编辑模板，直接改生成文件会被覆盖。[工作流](../.github/workflows/clash.yml) 会检查键名、类型和脚本语法，并用模拟订阅验证开关组合。失败时不会自动发布新脚本，设置修正后重新提交即可。
 
 在仓库根目录用 Python 3 和 Node.js 验证生成结果。
 
@@ -140,6 +142,7 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 | [netflix.yaml](rules/netflix.yaml) | Netflix、Fast.com 和 Netflix IP | 通用代理规则之前 |
 | [ads.yaml](rules/ads.yaml) | 广告域名拦截，保留 Instagram Graph API | Netflix 之后 |
 | [webrtc-cn.yaml](rules/webrtc-cn.yaml) | 常用 STUN/TURN 保护和国内通话应用直连 | 前三条在广告后、局域网前，最后一条在专属服务和其余订阅规则后、通用直连前 |
+| [webrtc-stun.yaml](rules/webrtc-stun.yaml) | Project Clash 增强版，额外识别明文 UDP STUN | 与上一行二选一，放置顺序相同 |
 | [local.yaml](rules/local.yaml) | 本机、局域网、私有域名和 IP 直连 | 广告拦截之后 |
 | [ai.yaml](rules/ai.yaml) | 指定国内 AI 直连，其余命中 AI 组的服务走代理 | 局域网之后、Google 之前 |
 | [youtube.yaml](rules/youtube.yaml) | YouTube 和视频资源 | Google 之前 |
@@ -193,13 +196,24 @@ github:
 
 ### 国内 WebRTC
 
+| 使用场景 | 规则方案 | 覆写脚本 | 识别范围 |
+| --- | --- | --- | --- |
+| iPhone 默认、通用内核 | [通用方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml) | [通用覆写](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js) | 常用端口和 STUN/TURN 主机名 |
+| Mac 的 Project Clash，需支持 `PROTOCOL,STUN` | [增强方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml) | [增强覆写](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override-stun.js) | 在通用版基础上额外识别非标准端口的[明文 UDP STUN](https://github.com/ProjectClash/Clash/blob/main/tunnel/clash_protocol_probe.go#L79-L98) |
+
+**只选一个入口**，重新加载脚本或方案，检查配置后使用规则模式并新建连接。仅刷新域名清单不会改变匹配逻辑。增强覆写在 `main` 运行时检查 Project Clash 的[脚本环境](https://github.com/ProjectClash/Clash-Client/blob/main/apple/ClashClient/Sources/ConfigUI/ScriptEngine.swift#L419-L456)，未识别时使用通用逻辑。增强 YAML 直接包含协议规则，其他内核可能无法载入。切回同类型的通用版即可关闭协议识别。
+
+**Project Clash 设置**建议将「UDP 兜底」设为「拒绝全部落到兜底的 UDP」，并保持「不让网页查到真实 IP」关闭。后一个开关会[在前面插入 STUN 拒绝规则](https://github.com/ProjectClash/Clash-Client/blob/main/apple/ClashClient/Sources/ConfigUI/ClientBehaviors.swift#L59-L89)，可能提前拦住原生通话。代理节点需支持 UDP。
+
+**同一地址也可能有不同结果。** 在没有更早的手动策略或广告规则命中时，Mac 能识别微信、钉钉或腾讯会议原生进程，增强版会让其 STUN 直连。浏览器或未知进程访问同一非本地地址时，识别出的 STUN 走代理。若所选代理无法转发 UDP，紧随其后的同条件规则拒绝连接。[iPhone 无法按进程区分应用](https://clash.md/zh/guide/config/inbound)，默认关闭增强识别，普通通话依靠域名等目标规则直连。手动使用增强版后，共用目标的通话也可能走代理。
+
 在 [custom.yaml](custom.yaml) 已有的 `webrtc-cn` 列表中维护微信、钉钉、腾讯会议的专用域名。提交后会生成 [Clash 域名清单](priority/webrtc-cn.txt) 与 [Shadowrocket 规则集](../shadowrocket/rules/webrtc-cn.list)。两个文件都由工作流生成。最后一条删除后保留 `webrtc-cn: []`。删除只会取消这条优先匹配，域名仍可能命中国内公共规则。
 
 - **添加域名**时，`+.dingtalk.com` 已经覆盖 `mcs.dingtalk.com` 及其下级域名。共享云服务只添加核实过的业务主机，避免把整个 `qq.com`、`tencent.com`、`aliyuncs.com` 或 `myqcloud.com` 纳入本类。此处不填 IP、进程名或端口。
 - **公开 Clash 方案**在自定义强制策略、Netflix 和广告检查后识别常用 STUN/TURN。可识别的微信、钉钉和腾讯会议原生进程以及本地网络可直连。其余命中交给「国外网站」，节点不支持 UDP 时拒绝。普通通话域名在专属服务和保留的订阅规则之后、通用国内直连之前匹配。关闭 `ENABLE_CUSTOM_RULES` 会同时关闭本段通话规则。
-- **精简版**在 Mac 上为指定原生进程豁免 WebRTC 代理检查，保留广告拦截和显式策略后优先直连。iPhone 或查不到进程时依靠域名分流。两端先检查常用 STUN/TURN，再对普通流量使用 `cv_route_priority-webrtc-cn`。内置清单用于首次拉取失败且无缓存的情况，远程内容或有效缓存加载后替换它。
+- **精简版**的 `WEBRTC_STUN_GUARD` 在 Mac 上默认为 `true`，在 iPhone 上默认为 `false`。原有常用 STUN/TURN 规则仍然生效。Mac 识别到原生通话进程时豁免代理检查，保留手动策略和广告拦截。普通流量使用 `cv_route_priority-webrtc-cn` 分流。内置清单用于首次拉取失败且无缓存的情况，远程内容或有效缓存加载后替换它。
 - **小火箭**使用端口和常用主机名通配符识别 STUN/TURN，不依赖进程名。首次更新并使用主配置后，可单独刷新 `webrtc-cn.list`。两个客户端都应选支持 UDP 的代理节点。
-- **检查连接**时，`quic.conn.wemeet.qq.com:8080` 等业务地址应直连。浏览器连接 `stun.example.org:443` 或非本地目标的 3478–3481、5349、19302–19309 端口时应走代理。Clash 也识别以点或连字符分隔的 STUN/TURN 标签，包括常见数字后缀。规则只处理客户端接管的流量，无法识别所有自定义端口或任意点对点媒体连接。
+- **检查连接**时，`quic.conn.wemeet.qq.com:8080` 等业务地址应直连。浏览器连接 `stun.example.org:443` 或非本地目标的 3478–3481、5349、19302–19309 端口时应走代理。Clash 也识别以点或连字符分隔的 STUN/TURN 标签，包括常见数字后缀。增强版可用同一非标准端口分别检查 STUN 和普通 UDP，只有识别出的 STUN 会触发新增条件。保护只覆盖客户端接管并成功识别的流量，无法覆盖所有加密中继、其他点对点媒体或绕过隧道的连接。
 
 核对来源包括[腾讯会议防火墙指引](https://meeting.tencent.com/support/topic/1929/)、[阿里云 RTC 白名单](https://help.aliyun.com/zh/document_detail/2873220.html)、[钉钉域名规则](https://github.com/v2fly/domain-list-community/blob/master/data/dingtalk)和[微信公开清单](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Clash/WeChat/WeChat.list)。厂商防火墙清单还包括统计、共享云服务与海外业务，不宜全量转为直连规则。
 

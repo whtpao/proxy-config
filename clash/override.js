@@ -1,5 +1,6 @@
 // Clash Verge Rev / Mihomo 分流覆写。只使用当前配置提供的节点。
 // 自动生成，请修改 clash/settings.json 或 clash/template.js。
+const WEBRTC_STUN_GUARD = false;
 const ENABLE_IPV6 = null;
 const ENABLE_CUSTOM_RULES = true;
 const ENABLE_AD_BLOCK = true;
@@ -1165,10 +1166,16 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
   if (ENABLE_CUSTOM_RULES) {
     // 先处理常见 STUN/TURN。可识别的原生通话进程和局域网可以跳过代理。
     // iOS 和进程未知时采用同一保护策略。不要按整个 UDP 协议放行。
-    const rtc = anyOf([
+    const rtcTests = [
       "DST-PORT,3478-3481/5349/19302-19309",
       "DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)"
-    ]);
+    ];
+    // Project Clash 在调用 main 前注入这些字符串。不能向其他 Mihomo 内核发送 PROTOCOL 规则。
+    const projectClash =
+      (typeof __hakoScriptConfig === "string" && typeof __hakoScriptProfileName === "string") ||
+      (typeof __clashScriptConfig === "string" && typeof __clashScriptProfileName === "string");
+    if (WEBRTC_STUN_GUARD && projectClash) rtcTests.push("PROTOCOL,STUN");
+    const rtc = anyOf(rtcTests);
     const calls = anyOf(["WeChat", "WeChatHelper", "DingTalk", "DingMeeting", "DingMeetingBuddy",
       "TencentMeeting", "WemeetLauncher"].map(name => "PROCESS-NAME," + name));
     // private.mrs 也包括测试域名、地址转换前缀等。这里只豁免本地名称和无域名的局域网 IP。

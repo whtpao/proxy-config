@@ -5,7 +5,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 const read = file => fs.readFileSync(path.join(__dirname, "../../clash", file), "utf8");
 const script = read("override.js");
-const settings = JSON.parse(read("settings.json"));
+const enhanced = read("override-stun.js");
+const settings = { ...JSON.parse(read("settings.json")), WEBRTC_STUN_GUARD: false };
 const template = read("template.js");
 const group = (name, ...proxies) => ({ name, type: "select", proxies });
 const sample = {
@@ -33,16 +34,51 @@ function run(code, input, flags = {}) {
 }
 
 // Compare the actual artifact against the template evaluated with the selected settings.
-assert.deepEqual(run(script, sample), run(template, sample, settings));
+const compatible = run(script, sample);
+assert.deepEqual(compatible, run(template, sample, settings));
+const hosts = [
+  { __hakoScriptConfig: "{}", __hakoScriptProfileName: "test" },
+  { __clashScriptConfig: "{}", __clashScriptProfileName: "" }
+];
+for (const host of hosts) {
+  assert.deepEqual(run(script, sample, host), compatible);
+  assert.deepEqual(run(enhanced, sample, host),
+    run(template, sample, { ...settings, WEBRTC_STUN_GUARD: true, ...host }));
+}
+// With absent, mixed or incomplete host bindings, never send PROTOCOL to a generic Mihomo client.
+for (const host of [{}, { __clashScriptConfig: "{}" }, { __hakoScriptProfileName: "" },
+                    { __clashScriptConfig: "{}", __hakoScriptProfileName: "test" }]) {
+  assert.deepEqual(run(enhanced, sample, host), compatible);
+}
+const nativeApps = ["WeChat", "WeChatHelper", "DingTalk", "DingMeeting", "DingMeetingBuddy",
+  "TencentMeeting", "WemeetLauncher"];
 const bool = [true, false];
 let count = 0;
 for (const keepRules of bool) for (const keepGroups of bool) for (const follow of bool)
 for (const ads of bool) for (const custom of bool) for (const ipv6 of [true, false, null]) {
-  const out = run(template, sample, {
+  const flags = {
     ...settings, KEEP_SUBSCRIPTION_RULES: keepRules, KEEP_SUBSCRIPTION_GROUPS: keepGroups,
     FOLLOW_SUBSCRIPTION_MATCH: follow, ENABLE_AD_BLOCK: ads,
     ENABLE_CUSTOM_RULES: custom, ENABLE_IPV6: ipv6
-  });
+  };
+  const out = run(template, sample, flags);
+  const guarded = run(template, sample, { ...flags, WEBRTC_STUN_GUARD: true, ...hosts[count % 2] });
+  const protocol = guarded.rules.filter(r => r.includes("PROTOCOL,STUN"));
+  assert.equal(protocol.length, custom ? 3 : 0);
+  if (custom) {
+    const [direct, proxy, reject] = protocol;
+    assert(direct.endsWith(",DIRECT") && direct.includes("RULE-SET,cv_route_webrtc-lan,no-resolve"));
+    for (const app of nativeApps) assert(direct.includes("(PROCESS-NAME," + app + ")"));
+    assert(!direct.includes("WeChatAppEx"));
+    assert(proxy.endsWith(",🌐 国外网站"));
+    assert.equal(reject, proxy.replace(/,[^,]+$/, ",REJECT"));
+    const first = guarded.rules.indexOf(direct);
+    assert.deepEqual(guarded.rules.slice(first, first + 3), protocol);
+    assert(first + 2 < guarded.rules.indexOf("RULE-SET,cv_route_priority-webrtc-cn,DIRECT"));
+  }
+  // Changing the variant must preserve every other rule, group, provider and profile field.
+  guarded.rules = guarded.rules.map(rule => rule.replace(",(PROTOCOL,STUN)", ""));
+  assert.deepEqual(guarded, out);
   const groups = out["proxy-groups"];
   const sets = out["rule-providers"];
   const main = groups[0].name;
@@ -138,6 +174,11 @@ assert(snippet.includes(sets["cv_route_priority-webrtc-cn"].url));
 const guard = strict.rules.findIndex(r => r.includes("PROCESS-NAME,WeChat"));
 assert(guard >= 0 && guard + 2 < rtcIndex && snippet.includes(strict.rules[rtcIndex]));
 for (const rule of strict.rules.slice(guard, guard + 3)) assert(snippet.includes(rule));
+const stunSnippet = read("rules/webrtc-stun.yaml");
+assert.equal(stunSnippet.split("\n").slice(1).join("\n").replaceAll(",(PROTOCOL,STUN)", ""),
+  snippet.split("\n").slice(1).join("\n"));
+const stunStrict = run(template, sample, { ...strictFlags, WEBRTC_STUN_GUARD: true, ...hosts[0] });
+for (const rule of stunStrict.rules.slice(guard, guard + 3)) assert(stunSnippet.includes(rule));
 for (const cidr of sets["cv_route_webrtc-lan"].payload) assert(snippet.includes(cidr));
 const netflixGate = strict.rules.findIndex(r => r.endsWith(",cv_netflix_route"));
 assert(netflixGate > 0);
@@ -196,4 +237,4 @@ for (const g of providerOnly["proxy-groups"]) {
   assert.equal(g["empty-fallback"], "REJECT");
   assert(g["exclude-type"].split("|").includes("Direct"));
 }
-console.log("Generated script, %d switch combinations, dependencies and domain packing passed.", count);
+console.log("Both scripts, %d switch combinations per variant, dependencies and domain packing passed.", count);

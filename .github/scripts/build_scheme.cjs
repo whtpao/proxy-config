@@ -6,11 +6,17 @@ const vm = require("node:vm");
 const base = path.join(__dirname, "../../clash");
 const read = name => fs.readFileSync(path.join(base, name), "utf8");
 const settings = JSON.parse(read("settings.json"));
-const { config, info } = vm.runInNewContext(
-  read("template.js") + "\n({ config: main({}), info: INFO.source })",
-  { ...settings, KEEP_SUBSCRIPTION_RULES: false, KEEP_SUBSCRIPTION_GROUPS: false,
-    FOLLOW_SUBSCRIPTION_MATCH: false }, { timeout: 3000 }
-);
+// The public compatibility URL stays usable on iPhone. Build the opt-in
+// Project Clash variant with exactly the same settings, nodes and rule sets.
+function routing(stun) {
+  return vm.runInNewContext(
+    read("template.js") + "\n({ config: main({}), info: INFO.source })",
+    { ...settings, KEEP_SUBSCRIPTION_RULES: false, KEEP_SUBSCRIPTION_GROUPS: false,
+      FOLLOW_SUBSCRIPTION_MATCH: false, WEBRTC_STUN_GUARD: stun,
+      __clashScriptConfig: "{}", __clashScriptProfileName: "" }, { timeout: 3000 }
+  );
+}
+const { config, info } = routing(false);
 const groups = config["proxy-groups"];
 const sets = config["rule-providers"];
 const main = groups[0].name;
@@ -88,44 +94,58 @@ for (const [key, p] of Object.entries(sets)) {
 
 // Flatten service tables for the rule editor. If UDP skips a selected node,
 // repeat the same condition with REJECT before any broader DIRECT rule.
-const rules = [];
-const tables = config["sub-rules"];
-const pair = (condition, target) => {
-  assert(names.has(target));
-  rules.push(condition + "," + target, condition + ",REJECT");
-};
-for (let i = 0; i < config.rules.length; i++) {
-  const r = config.rules[i];
-  if (r.startsWith("SUB-RULE,")) {
-    const table = r.slice(r.lastIndexOf(",") + 1);
-    const cond = r.slice("SUB-RULE,(".length, r.lastIndexOf("),"));
-    const entries = tables[table];
-    assert.equal(entries.at(-1), "MATCH,REJECT");
-    if (table === "cv_netflix_route") {
-      assert.equal(entries.length, 2);
-      assert.equal(config.rules[++i], "AND,((NETWORK,udp),(" + cond + ")),REJECT");
-      pair(cond, entries[0].slice("MATCH,".length));
-    } else {
-      assert.equal(table, "cv_services");
-      assert.equal(config.rules[++i], cond + ",REJECT");
-      for (const rule of entries.slice(0, -1)) {
-        const at = rule.lastIndexOf(",");
-        pair(rule.slice(0, at), rule.slice(at + 1));
+function writeScheme(name, source, enhanced) {
+  // Only match conditions may change. Never silently reuse different groups, tables or providers.
+  for (const field of ["proxy-groups", "rule-providers", "sub-rules"]) {
+    assert.equal(JSON.stringify(source[field]), JSON.stringify(config[field]));
+  }
+  const rules = [];
+  const tables = source["sub-rules"];
+  const pair = (condition, target) => {
+    assert(names.has(target));
+    rules.push(condition + "," + target, condition + ",REJECT");
+  };
+  for (let i = 0; i < source.rules.length; i++) {
+    const r = source.rules[i];
+    if (r.startsWith("SUB-RULE,")) {
+      const table = r.slice(r.lastIndexOf(",") + 1);
+      const cond = r.slice("SUB-RULE,(".length, r.lastIndexOf("),"));
+      const entries = tables[table];
+      assert.equal(entries.at(-1), "MATCH,REJECT");
+      if (table === "cv_netflix_route") {
+        assert.equal(entries.length, 2);
+        assert.equal(source.rules[++i], "AND,((NETWORK,udp),(" + cond + ")),REJECT");
+        pair(cond, entries[0].slice("MATCH,".length));
+      } else {
+        assert.equal(table, "cv_services");
+        assert.equal(source.rules[++i], cond + ",REJECT");
+        for (const rule of entries.slice(0, -1)) {
+          const at = rule.lastIndexOf(",");
+          pair(rule.slice(0, at), rule.slice(at + 1));
+        }
       }
-    }
-  } else if (r.startsWith("MATCH,")) {
-    assert.equal(config.rules[++i], "NETWORK,udp,REJECT");
-    pair("NETWORK,udp", r.slice(6));
-    rules.push(r);
-  } else rules.push(r);
+    } else if (r.startsWith("MATCH,")) {
+      assert.equal(source.rules[++i], "NETWORK,udp,REJECT");
+      pair("NETWORK,udp", r.slice(6));
+      rules.push(r);
+    } else rules.push(r);
+  }
+  assert(rules.at(-1).startsWith("MATCH,"));
+  const lines = output.slice();
+  if (enhanced) {
+    lines.unshift("# Project Clash 增强版 · 需支持 STUN 协议识别。关闭同类覆写，iPhone 默认使用 rule-scheme.yaml。");
+  }
+  const guarded = rules.filter(rule => rule.includes("PROTOCOL,STUN"));
+  assert.equal(guarded.length, enhanced && settings.ENABLE_CUSTOM_RULES ? 3 : 0);
+  lines.push("", "rules:");
+  for (const rule of rules) {
+    for (const [, key] of rule.matchAll(/RULE-SET,([^,)]+)/g)) assert(Object.hasOwn(sets, key));
+    const target = rule.slice(rule.lastIndexOf(",") + 1);
+    assert(names.has(target) || ["DIRECT","REJECT"].includes(target));
+    lines.push("  - " + quote(rule));
+  }
+  fs.writeFileSync(path.join(base, name), lines.join("\n") + "\n");
+  console.log(name, groups.length + 1 + frontChoices.length, "groups,", Object.keys(sets).length, "providers,", rules.length, "rules");
 }
-assert(rules.at(-1).startsWith("MATCH,"));
-output.push("", "rules:");
-for (const rule of rules) {
-  for (const [, key] of rule.matchAll(/RULE-SET,([^,)]+)/g)) assert(Object.hasOwn(sets, key));
-  const target = rule.slice(rule.lastIndexOf(",") + 1);
-  assert(names.has(target) || ["DIRECT","REJECT"].includes(target));
-  output.push("  - " + quote(rule));
-}
-fs.writeFileSync(path.join(base, "rule-scheme.yaml"), output.join("\n") + "\n");
-console.log(groups.length + 1 + frontChoices.length, "groups,", Object.keys(sets).length, "providers,", rules.length, "rules");
+writeScheme("rule-scheme.yaml", config, false);
+writeScheme("rule-scheme-stun.yaml", routing(true).config, true);

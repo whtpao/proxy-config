@@ -11,7 +11,9 @@ on:
       - 'clash/settings.json'
       - 'clash/template.js'
       - 'clash/override.js'
+      - 'clash/override-stun.js'
       - 'clash/rule-scheme.yaml'
+      - 'clash/rule-scheme-stun.yaml'
       - '.github/scripts/build_scheme.cjs'
       - '.github/scripts/build_clash.py'
       - '.github/scripts/test_clash.cjs'
@@ -54,7 +56,9 @@ jobs:
           overwrite: true
           path: |
             clash/override.js
+            clash/override-stun.js
             clash/rule-scheme.yaml
+            clash/rule-scheme-stun.yaml
 
   publish:
     needs: build

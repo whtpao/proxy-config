@@ -6,7 +6,7 @@ import unittest
 from zipfile import ZipFile, ZipInfo
 
 from build_clash import render
-from publish import BASE, CLASH, allowed, read_bundle
+from publish import BASE, CLASH, OVERRIDES, SCHEMES, allowed, read_bundle
 
 
 def archive(entries):
@@ -30,9 +30,10 @@ class PublishTest(unittest.TestCase):
             # A settings change can trigger both jobs before the separate JS
             # build has published. Test the new render in that case.
             if kind == "clash":
-                expected["clash/override.js"] = render(
-                    Path("clash/template.js").read_text(encoding="utf-8"),
-                    Path("clash/settings.json").read_text(encoding="utf-8")).encode("utf-8")
+                for name, stun in OVERRIDES.items():
+                    expected[name] = render(
+                        Path("clash/template.js").read_text(encoding="utf-8"),
+                        Path("clash/settings.json").read_text(encoding="utf-8"), stun=stun).encode("utf-8")
             bundle = archive({p.removeprefix(prefix): data for p, data in expected.items()})
             self.assertEqual(read_bundle(bundle, kind, paths), expected)
 
@@ -56,9 +57,29 @@ class PublishTest(unittest.TestCase):
                        config + b"\n[Script]\n"):
             with self.assertRaises(ValueError):
                 read_bundle(archive({name: change}), "rules", allowed("rules"))
-        with self.assertRaisesRegex(ValueError, "Clash rule source"):
-            read_bundle(archive({"rule-scheme.yaml": b'url: "https://other.invalid/"'}),
-                        "clash", CLASH)
+        for scheme in SCHEMES:
+            with self.subTest(scheme=scheme), self.assertRaisesRegex(ValueError, "Clash rule source"):
+                read_bundle(archive({Path(scheme).name: b'url: "https://other.invalid/"'}),
+                            "clash", CLASH)
+
+    def test_stun_scheme_cannot_replace_compatible_scheme(self):
+        files = {Path(p).name: Path(p).read_bytes() for p in SCHEMES}
+        for name, stun in OVERRIDES.items():
+            files[Path(name).name] = render(
+                Path("clash/template.js").read_text(encoding="utf-8"),
+                Path("clash/settings.json").read_text(encoding="utf-8"), stun=stun).encode()
+        a, b = "rule-scheme.yaml", "rule-scheme-stun.yaml"
+        for broken in ({a: files[b], b: files[a]}, {b: files[b] + b'  - "MATCH,DIRECT"\n'}):
+            with self.assertRaisesRegex(ValueError, "scheme variants"):
+                read_bundle(archive({**files, **broken}), "clash", CLASH)
+
+    def test_stun_script_cannot_replace_compatible_script(self):
+        template = Path("clash/template.js").read_text(encoding="utf-8")
+        settings = Path("clash/settings.json").read_text(encoding="utf-8")
+        for name, stun in OVERRIDES.items():
+            swapped = render(template, settings, stun=not stun).encode("utf-8")
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "does not match"):
+                read_bundle(archive({Path(name).name: swapped}), "clash", CLASH)
 
 
 if __name__ == "__main__":

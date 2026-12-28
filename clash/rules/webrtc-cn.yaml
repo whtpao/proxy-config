@@ -1,3 +1,4 @@
+# 通用版，适合 iPhone 和 Mihomo。支持协议识别的 Project Clash 可改用 webrtc-stun.yaml，二选一。
 # 国内通话应用。前三条放在广告之后、私有地址集之前，最后一条放在专属服务之后。
 # 请将 🌐 国外网站 换成不含直连的代理组。保留紧随其后的 REJECT。
 rule-providers:

@@ -6,7 +6,9 @@ import subprocess
 import sys
 from zipfile import ZipFile
 
-CLASH = {"clash/override.js", "clash/rule-scheme.yaml"}
+OVERRIDES = {"clash/override.js": False, "clash/override-stun.js": True}
+SCHEMES = {"clash/rule-scheme.yaml", "clash/rule-scheme-stun.yaml"}
+CLASH = set(OVERRIDES) | SCHEMES
 RULES = re.compile(
     r"clash/(?:priority/[\w-]+\.txt|mrs/(?:geosite|geoip)/[\w@!-]+\.mrs)"
     r"|shadowrocket/(?:shadowrocket\.conf|rules/[\w-]+\.list"
@@ -25,12 +27,12 @@ def allowed(kind):
 
 
 def check_config(name, data, paths):
-    if name == "clash/override.js":
+    if name in OVERRIDES:
         # Compare bytes with the trusted checkout without running the artifact.
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from build_clash import render
         expected_js = render(Path("clash/template.js").read_text(encoding="utf-8"),
-                             Path("clash/settings.json").read_text(encoding="utf-8"))
+                             Path("clash/settings.json").read_text(encoding="utf-8"), stun=OVERRIDES[name])
         if data != expected_js.encode("utf-8"):
             raise ValueError("Clash override does not match the template and settings")
     if name == "shadowrocket/shadowrocket.conf":
@@ -42,7 +44,7 @@ def check_config(name, data, paths):
         urls = re.findall(r"(?i)[a-z][a-z0-9+.-]*://[^,\s]+", text)
         if set(urls) != expected or len(urls) != len(expected):
             raise ValueError("Unexpected Shadowrocket source URLs")
-    if name == "clash/rule-scheme.yaml":
+    if name in SCHEMES:
         for url in re.findall(r'(?i)[a-z][a-z0-9+.-]*://[^"\s]+', data.decode("utf-8")):
             if url == "https://www.gstatic.com/generate_204":
                 continue
@@ -52,7 +54,7 @@ def check_config(name, data, paths):
 
 
 def read_bundle(archive, kind, paths):
-    # Upload-artifact strips the common parent (clash/ for the two build outputs).
+    # Upload-artifact strips the common parent (clash/ for both variants).
     prefix = "clash/" if kind == "clash" else ""
     files = {}
     with ZipFile(archive) as bundle:
@@ -69,6 +71,15 @@ def read_bundle(archive, kind, paths):
             files[name] = data
     if files.keys() != paths:
         raise ValueError(f"Incomplete release: {sorted(paths - files.keys())}")
+    if kind == "clash":
+        standard = files["clash/rule-scheme.yaml"]
+        header, _, enhanced = files["clash/rule-scheme-stun.yaml"].partition(b"\n")
+        # Only a header comment and the three STUN predicates can differ.
+        marker = b",(PROTOCOL,STUN)"
+        count = 3 if b"\n  cv_route_priority-webrtc-cn:" in standard else 0
+        if (not header.startswith(b"#") or b"PROTOCOL,STUN" in standard
+                or enhanced.count(marker) != count or enhanced.replace(marker, b"") != standard):
+            raise ValueError("Inconsistent Clash rule scheme variants")
     return files
 
 

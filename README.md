@@ -6,7 +6,7 @@
 
 | 客户端 | 从这里开始 | 分流方式 |
 | --- | --- | --- |
-| Project Clash | [规则库方案](clash/rule-scheme.yaml) 或 [覆写脚本](clash/override.js) | 节点由本机提供，使用规则库方案时关闭同类覆写 |
+| Project Clash | [通用方案](clash/rule-scheme.yaml) 或 [通用覆写](clash/override.js) | iPhone 默认用通用版。Mac 可选[增强版](clash/README.md#国内-webrtc)识别非标准端口的 STUN |
 | Clash Verge Rev | [覆写脚本](clash/override.js) · [按需选用的 YAML 片段](clash/rules/) | 默认统一切换节点，Netflix、AI 等服务也可单独指定出口 |
 | Shadowrocket（小火箭） | [主配置](shadowrocket/shadowrocket.conf) | 与 Clash 共用自定义规则，奈飞、AI 等服务可单独选节点 |
 
@@ -18,7 +18,7 @@
 
 **手动指定的直连、代理和广告策略优先于公共规则和本地快照。** 例如把 `video.example.com` 写入 `proxy`，即使国内白名单包含 `+.example.com`，也会让这个子域名走代理，其他子域名仍按原规则匹配。精简版将 `proxy` 交给「海外保护」，公开完整版交给「国外网站」。`exclude-ads` 只跳过公共广告拦截，后续仍按正常规则分流。
 
-**国内 WebRTC** 在同一文件的 [`webrtc-cn`](clash/custom.yaml) 下维护微信、钉钉和腾讯会议的服务域名。常用 STUN/TURN 目标先走代理，命中广告和专属代理的流量保留原策略。首次升级需重新加载脚本或主配置。以后可分别刷新 [Clash 清单](clash/priority/webrtc-cn.txt) 和 [小火箭清单](shadowrocket/rules/webrtc-cn.list)。详见[匹配顺序、进程例外和验证方法](clash/README.md#国内-webrtc)。
+**国内 WebRTC** 在同一文件的 [`webrtc-cn`](clash/custom.yaml) 下维护微信、钉钉和腾讯会议的服务域名。能识别的原生通话进程优先直连，浏览器的常用 STUN/TURN 目标交给代理。广告拦截和手动指定的策略继续生效。首次升级需重新加载脚本或主配置。以后可分别刷新 [Clash 清单](clash/priority/webrtc-cn.txt) 和 [小火箭清单](shadowrocket/rules/webrtc-cn.list)。详见[匹配顺序、进程例外和验证方法](clash/README.md#国内-webrtc)。
 
 提交到 `main` 后，[同步工作流](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml) 会从同一份清单生成 Clash 的[优先清单](clash/priority/)和 MRS，以及小火箭的[主配置](shadowrocket/shadowrocket.conf)和[配套规则集](shadowrocket/rules/)。校验通过后一起发布。两端使用同一批国内外域名、局域网规则和国内 IP 网段。小火箭保留原有的节点选择方式。
 
@@ -31,6 +31,8 @@
 ### Project Clash 规则库
 
 [打开规则方案原文](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml)
+
+**Mac 增强保护**可选 [增强规则方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml) 或 [增强覆写](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override-stun.js)，只使用其中一种。支持 `PROTOCOL,STUN` 的 Project Clash 能识别从非标准 UDP 端口发出的明文 STUN。为保留通话例外，请关闭客户端的「不让网页查到真实 IP」。iPhone 默认使用上面的通用版。详见[版本选择与限制](clash/README.md#国内-webrtc)。
 
 ```text
 https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml
@@ -115,7 +117,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/shadowrocket/shadowro
 
 ### Clash 设置变更时生成脚本
 
-修改 [设置](clash/settings.json) 或 [模板](clash/template.js) 后，[生成工作流](.github/workflows/clash.yml) 随提交启动，无需等到次日。校验及测试通过且内容有变化时，机器人只提交有变化的 `clash/override.js` 和 `clash/rule-scheme.yaml`。失败时先检查 [运行记录](https://github.com/whtpao/proxy-config/actions/workflows/clash.yml)，再修改设置重新提交。直接编辑生成的脚本会被覆盖。
+修改 [设置](clash/settings.json) 或 [模板](clash/template.js) 后，[生成工作流](.github/workflows/clash.yml) 随提交启动，无需等到次日。校验及测试通过且内容有变化时，机器人只提交两版脚本和规则方案中有变化的文件。增强版的文件名多了 `-stun`。失败时先检查 [运行记录](https://github.com/whtpao/proxy-config/actions/workflows/clash.yml)，再修改设置重新提交。直接编辑生成的脚本会被覆盖。
 
 ### 仓库每天同步
 
