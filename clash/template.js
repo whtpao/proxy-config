@@ -1156,6 +1156,28 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
   }
 
   if (ENABLE_CUSTOM_RULES) {
+    // 先处理常见 STUN/TURN。可识别的原生通话进程和局域网可以跳过代理。
+    // iOS 和进程未知时采用同一保护策略。不要按整个 UDP 协议放行。
+    const rtc = anyOf([
+      "DST-PORT,3478-3481/5349/19302-19309",
+      "DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)"
+    ]);
+    const calls = anyOf(["WeChat", "WeChatHelper", "DingTalk", "DingMeeting", "DingMeetingBuddy",
+      "TencentMeeting", "WemeetLauncher"].map(name => "PROCESS-NAME," + name));
+    // private.mrs 也包括测试域名、地址转换前缀等。这里只豁免本地名称和无域名的局域网 IP。
+    const lanIP = freeName(prefix + "webrtc-lan", occupied, true);
+    sets[lanIP] = {
+      type: "inline", behavior: "ipcidr", payload: [
+        "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16",
+        "224.0.0.0/4", "255.255.255.255/32", "::1/128", "fc00::/7", "fe80::/10", "ff00::/8"
+      ]
+    };
+    const local = anyOf(["DOMAIN-SUFFIX,localhost", "DOMAIN-SUFFIX,local", "DOMAIN-SUFFIX,lan",
+      "DOMAIN-SUFFIX,home.arpa", "AND,(" + noHost + ",(RULE-SET," + lanIP + ",no-resolve))"]);
+    rules.push("AND,(" + rtc + ",(OR,(" + local + "," + calls + "))),DIRECT");
+    const test = rtc.slice(1, -1);
+    rules.push(test + "," + routes.foreign, test + ",REJECT");
+
     rules.push("DOMAIN,localhost,DIRECT", "DOMAIN-SUFFIX,local,DIRECT", "DOMAIN-SUFFIX,lan,DIRECT");
     rules.push("RULE-SET," + remoteSet("private-domain", "private", false) + ",DIRECT");
     const privateIP = remoteSet("private-ip", "private", true);
@@ -1191,6 +1213,8 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
   rules.push(serviceMatch.slice(1, -1) + ",REJECT");
   append(priority.ordinary, rules);
   if (ENABLE_CUSTOM_RULES) {
+    // 单独维护通话域名，不覆盖广告与专属服务，不写入通用国内域名集。
+    prefer("webrtc-cn", "DIRECT");
     for (const key of ["apple", "microsoft", "steam@cn", "category-games@cn"]) {
       rules.push("RULE-SET," + remoteSet(key, key, false) + ",DIRECT");
     }

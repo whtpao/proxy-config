@@ -1,0 +1,32 @@
+# 国内通话应用。前三条放在广告之后、私有地址集之前，最后一条放在专属服务之后。
+# 请将 🌐 国外网站 换成不含直连的代理组。保留紧随其后的 REJECT。
+rule-providers:
+  cv_route_priority-webrtc-cn:
+    type: http
+    behavior: domain
+    format: text
+    interval: 43200
+    url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/webrtc-cn.txt
+    path: ./ruleset/cv-universal/priority-webrtc-cn.txt
+  cv_route_webrtc-lan:
+    type: inline
+    behavior: ipcidr
+    payload:
+      - "10.0.0.0/8"
+      - "172.16.0.0/12"
+      - "192.168.0.0/16"
+      - "127.0.0.0/8"
+      - "169.254.0.0/16"
+      - "224.0.0.0/4"
+      - "255.255.255.255/32"
+      - "::1/128"
+      - "fc00::/7"
+      - "fe80::/10"
+      - "ff00::/8"
+
+rules:
+  - AND,((OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)))),(OR,((OR,((DOMAIN-SUFFIX,localhost),(DOMAIN-SUFFIX,local),(DOMAIN-SUFFIX,lan),(DOMAIN-SUFFIX,home.arpa),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_webrtc-lan,no-resolve))))),(OR,((PROCESS-NAME,WeChat),(PROCESS-NAME,WeChatHelper),(PROCESS-NAME,DingTalk),(PROCESS-NAME,DingMeeting),(PROCESS-NAME,DingMeetingBuddy),(PROCESS-NAME,TencentMeeting),(PROCESS-NAME,WemeetLauncher)))))),DIRECT
+  - OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$))),🌐 国外网站
+  - OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$))),REJECT
+  # 这条放在广告、局域网和专属代理之后，通用直连之前。
+  - RULE-SET,cv_route_priority-webrtc-cn,DIRECT

@@ -20,6 +20,9 @@ TARGETS = {
     "telegram-ip": "geoip/telegram", "private-ip": "geoip/private",
 }
 
+# These categories have no dedicated upstream MRS target.
+PRIORITY_ONLY = ("exclude-ads", "webrtc-cn")
+
 
 def normalize(key, item):
     if not isinstance(item, str):
@@ -45,7 +48,7 @@ def read_custom(path):
     result = {}
     for field, items in node.value:
         key = field.value
-        if not isinstance(key, str) or (key not in TARGETS and key != "exclude-ads") or key in result:
+        if not isinstance(key, str) or (key not in TARGETS and key not in PRIORITY_ONLY) or key in result:
             raise ValueError(f"Unknown or duplicate category at {field.start_mark}")
         if not isinstance(items, yaml.SequenceNode):
             raise ValueError(f"{key}: expected a list, use [] for an empty category")
@@ -104,7 +107,7 @@ def merge(data, category, custom):
 
 def priority_groups(custom):
     """Keep custom provenance separate. The merged MRS alone cannot express priority."""
-    groups = {key: set(custom.get(key, ())) for key in (*TARGETS, "exclude-ads")}
+    groups = {key: set(custom.get(key, ())) for key in (*TARGETS, *PRIORITY_ONLY)}
     # These categories share DIRECT in both profiles.
     for key in ("private", "games-cn", "steam-cn"):
         groups["direct"].update(groups.pop(key))

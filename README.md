@@ -14,13 +14,15 @@
 
 ## 两端共用的自定义域名和 IP
 
-只需编辑 [clash/custom.yaml](clash/custom.yaml)。原直连白名单已迁入 `direct`，`ads` 中的 `+.ubixioe.com` 匹配主域名及所有子域名。通用海外域名填在 `proxy`，GitHub 填在 `github`。详见 [23 个分类与填写示例](clash/README.md#自定义规则)。
+只需编辑 [clash/custom.yaml](clash/custom.yaml)。原直连白名单已迁入 `direct`，`ads` 中的 `+.ubixioe.com` 匹配主域名及所有子域名。通用海外域名填在 `proxy`，GitHub 填在 `github`。详见 [分类与填写示例](clash/README.md#自定义规则)。
 
-**自定义规则优先于公共规则和本地快照。** 例如把 `video.example.com` 写入 `proxy`，即使国内白名单包含 `+.example.com`，也会让这个子域名走代理，其他子域名仍按原规则匹配。精简版将 `proxy` 交给「海外保护」，公开完整版交给「国外网站」。`exclude-ads` 只跳过公共广告拦截，后续仍按正常规则分流。
+**手动指定的直连、代理和广告策略优先于公共规则和本地快照。** 例如把 `video.example.com` 写入 `proxy`，即使国内白名单包含 `+.example.com`，也会让这个子域名走代理，其他子域名仍按原规则匹配。精简版将 `proxy` 交给「海外保护」，公开完整版交给「国外网站」。`exclude-ads` 只跳过公共广告拦截，后续仍按正常规则分流。
+
+**国内 WebRTC** 在同一文件的 [`webrtc-cn`](clash/custom.yaml) 下维护微信、钉钉和腾讯会议的服务域名。常用 STUN/TURN 目标先走代理，命中广告和专属代理的流量保留原策略。首次升级需重新加载脚本或主配置。以后可分别刷新 [Clash 清单](clash/priority/webrtc-cn.txt) 和 [小火箭清单](shadowrocket/rules/webrtc-cn.list)。详见[匹配顺序、进程例外和验证方法](clash/README.md#国内-webrtc)。
 
 提交到 `main` 后，[同步工作流](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml) 会从同一份清单生成 Clash 的[优先清单](clash/priority/)和 MRS，以及小火箭的[主配置](shadowrocket/shadowrocket.conf)和[配套规则集](shadowrocket/rules/)。校验通过后一起发布。两端使用同一批国内外域名、局域网规则和国内 IP 网段。小火箭保留原有的节点选择方式。
 
-**立即生效**请在发布后刷新 Clash 规则集。小火箭的自定义规则写在主配置里，请先备份本地修改，在「配置」中点当前文件 →「更新配置」→「使用配置」，再建立新连接。仅刷新规则集无法更新主配置里的规则。
+**立即生效**请在发布后刷新 Clash 规则集。小火箭首次加载新分类，或修改写在主配置里的自定义规则时，请先备份本地修改，在「配置」中点当前文件 →「更新配置」→「使用配置」，再建立新连接。仅刷新规则集无法更新主配置里的规则。
 
 ## Clash
 
@@ -72,7 +74,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js
 
 ### 只使用部分规则
 
-单独使用片段时按手动插入顺序匹配，完整的自定义优先逻辑见覆写脚本和规则方案。如果只需要某几类规则，可跳过覆写脚本，从 [20 个 YAML 片段](clash/rules/) 中挑选。把 `rule-providers` 和 `sub-rules` 的子项并入配置中的同名字段，按顺序插入 `rules` 条目，并把策略组名换成自己的组名。片段不能单独作为订阅导入。
+单独使用片段时按手动插入顺序匹配，完整的自定义优先逻辑见覆写脚本和规则方案。如果只需要某几类规则，可跳过覆写脚本，从 [21 个 YAML 片段](clash/rules/) 中挑选。把 `rule-providers` 和 `sub-rules` 的子项并入配置中的同名字段，按顺序插入 `rules` 条目，并把策略组名换成自己的组名。片段不能单独作为订阅导入。
 
 各片段的插入位置、脚本开关和兜底行为见 [Clash 详细说明](clash/README.md)。
 
@@ -90,9 +92,9 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/shadowrocket/shadowro
 
 **匹配顺序**
 
-1. 先查 `clash/custom.yaml` 中的自定义规则。精确域名生成 `DOMAIN`，`+.` 生成 `DOMAIN-SUFFIX`，IPv4 和 IPv6 网段使用 `IP-CIDR` 并加 `no-resolve`。自定义广告优先于直连。例如 `pangolin.snssdk.com` 被拦截，`tp-pay.snssdk.com` 直连。
-2. 接着匹配[奈飞和 Fast.com](shadowrocket/netflix/netflix.list)、公共广告、局域网、指定国内 AI、专属服务。公共广告保留 Instagram Graph API 例外，`exclude-ads` 只跳过公共广告，后续规则继续生效。Google 的三个中国域名后缀先于 `.cn` 匹配。
-3. Apple、Microsoft、Steam 国区和国内游戏默认直连。随后按顺序匹配[国内域名](shadowrocket/domains/direct.txt)和[国外域名](shadowrocket/domains/proxy.txt)。如果两边都收录同一域名，国内域名优先。国内后缀由共享域名集提供。
+1. 先查 `clash/custom.yaml` 中明确指定的广告、代理和直连规则。精确域名生成 `DOMAIN`，`+.` 生成 `DOMAIN-SUFFIX`，IPv4 和 IPv6 网段使用 `IP-CIDR` 并加 `no-resolve`。自定义广告优先于直连。例如 `pangolin.snssdk.com` 被拦截，`tp-pay.snssdk.com` 直连。
+2. 接着匹配[奈飞和 Fast.com](shadowrocket/netflix/netflix.list)、公共广告和本地网络例外。常用 STUN/TURN 目标交给「国外网站」，然后匹配其余私有地址、指定国内 AI 和专属服务。公共广告保留 Instagram Graph API 例外，`exclude-ads` 只跳过公共广告，后续规则继续生效。Google 的三个中国域名后缀先于 `.cn` 匹配。
+3. [国内通话应用](shadowrocket/rules/webrtc-cn.list)、Apple、Microsoft、Steam 国区和国内游戏默认直连。随后按顺序匹配[国内域名](shadowrocket/domains/direct.txt)和[国外域名](shadowrocket/domains/proxy.txt)。如果两边都收录同一域名，国内域名优先。国内后缀由共享域名集提供。
 4. **只有请求不带域名时才查[国内 IPv4 和 IPv6 网段](shadowrocket/rules/cn-ip.list)**。网段使用 `no-resolve`，未命中的域名即使能解析到国内 IP 也走代理。未匹配的 IP 同样走代理。小火箭由「国外网站」兜底，Clash 由「漏网之鱼」兜底，两端默认都走代理。
 
 从旧版升级时，先备份自定义内容，再点「更新配置」和「使用配置」。旧版主配置中的 `GEOIP,CN,DIRECT` 无法通过仅刷新规则集移除。如果国内服务未被收录，可以在共享清单的 `direct` 中补充。
@@ -123,7 +125,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/shadowrocket/shadowro
 | --- | ---: | --- |
 | [Clash 域名和 IP 规则](clash/mrs/) | 23 | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo) 的 GeoSite 和 GeoIP 数据 |
 | [小火箭直连和代理域名集](shadowrocket/domains/) | 2 | 从同次合并后的 `geosite/cn.mrs` 和 `geosite/geolocation-!cn.mrs` 转换。精确域名保持原样，`+.example.org` 转为 `.example.org`，覆盖主域名和各级子域名 |
-| [小火箭服务、广告、局域网和国内网段](shadowrocket/rules/) | 14 | 来自本批 MRS 和 Clash 方案的内置服务快照。国内 IP 使用 `geoip/cn.mrs`，局域网使用 `geosite/private.mrs` 和 `geoip/private.mrs` |
+| [小火箭服务、广告、局域网和国内网段](shadowrocket/rules/) | 15 | 通话域名来自 `webrtc-cn`，其余来自本批 MRS 和 Clash 方案的内置服务快照。国内 IP 使用 `geoip/cn.mrs`，局域网使用 `geosite/private.mrs` 和 `geoip/private.mrs` |
 | [小火箭奈飞规则](shadowrocket/netflix/netflix.list) | 1 | [同步脚本](shadowrocket/netflix/sync.py) 合并 MetaCubeX 的 Netflix 域名、IPv4、IPv6 网段和补充域名 |
 
 全部校验通过且内容有变化时，[同步程序](.github/scripts/sync_rules.py) 才会统一提交。下载或校验失败时，仓库保留上一版。可在 [Actions 运行记录](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml) 查看结果或手动运行工作流。

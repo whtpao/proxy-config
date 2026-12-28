@@ -467,6 +467,21 @@ rule-providers:
     path: "./ruleset/cv-universal/priority-exclude-ads.txt"
     interval: 43200
     proxy: "🚀 节点选择"
+  cv_route_webrtc-lan:
+    type: inline
+    behavior: ipcidr
+    payload:
+      - "10.0.0.0/8"
+      - "172.16.0.0/12"
+      - "192.168.0.0/16"
+      - "127.0.0.0/8"
+      - "169.254.0.0/16"
+      - "224.0.0.0/4"
+      - "255.255.255.255/32"
+      - "::1/128"
+      - "fc00::/7"
+      - "fe80::/10"
+      - "ff00::/8"
   cv_route_private-domain:
     type: http
     behavior: domain
@@ -2957,6 +2972,14 @@ rule-providers:
     path: "./ruleset/cv-universal/disney.mrs"
     interval: 43200
     proxy: "🚀 节点选择"
+  cv_route_priority-webrtc-cn:
+    type: http
+    behavior: domain
+    format: text
+    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/webrtc-cn.txt"
+    path: "./ruleset/cv-universal/priority-webrtc-cn.txt"
+    interval: 43200
+    proxy: "🚀 节点选择"
   cv_route_apple:
     type: http
     behavior: domain
@@ -3051,6 +3074,9 @@ rules:
   - "OR,((AND,((DOMAIN-REGEX,.),(OR,((RULE-SET,cv_route_netflix-domain-backup),(RULE-SET,cv_route_netflix-domain))))),(AND,((NOT,((DOMAIN-REGEX,.))),(OR,((RULE-SET,cv_route_netflix-ip-backup,no-resolve),(RULE-SET,cv_route_netflix-ip,no-resolve)))))),🎬 Netflix"
   - "OR,((AND,((DOMAIN-REGEX,.),(OR,((RULE-SET,cv_route_netflix-domain-backup),(RULE-SET,cv_route_netflix-domain))))),(AND,((NOT,((DOMAIN-REGEX,.))),(OR,((RULE-SET,cv_route_netflix-ip-backup,no-resolve),(RULE-SET,cv_route_netflix-ip,no-resolve)))))),REJECT"
   - "AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),REJECT"
+  - "AND,((OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)))),(OR,((OR,((DOMAIN-SUFFIX,localhost),(DOMAIN-SUFFIX,local),(DOMAIN-SUFFIX,lan),(DOMAIN-SUFFIX,home.arpa),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_webrtc-lan,no-resolve))))),(OR,((PROCESS-NAME,WeChat),(PROCESS-NAME,WeChatHelper),(PROCESS-NAME,DingTalk),(PROCESS-NAME,DingMeeting),(PROCESS-NAME,DingMeetingBuddy),(PROCESS-NAME,TencentMeeting),(PROCESS-NAME,WemeetLauncher)))))),DIRECT"
+  - "OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$))),🌐 国外网站"
+  - "OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$))),REJECT"
   - "DOMAIN,localhost,DIRECT"
   - "DOMAIN-SUFFIX,local,DIRECT"
   - "DOMAIN-SUFFIX,lan,DIRECT"
@@ -3118,6 +3144,7 @@ rules:
   - "RULE-SET,cv_route_disney-backup,REJECT"
   - "RULE-SET,cv_route_disney,🏰 Disney+"
   - "RULE-SET,cv_route_disney,REJECT"
+  - "RULE-SET,cv_route_priority-webrtc-cn,DIRECT"
   - "RULE-SET,cv_route_apple,DIRECT"
   - "RULE-SET,cv_route_microsoft,DIRECT"
   - "RULE-SET,cv_route_steam@cn,DIRECT"

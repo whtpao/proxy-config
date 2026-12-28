@@ -1,5 +1,6 @@
 """Offline checks for the generated Shadowrocket profile and its first matches."""
 from ipaddress import ip_address, ip_network
+from fnmatch import fnmatchcase
 import unittest
 from unittest.mock import patch
 
@@ -7,7 +8,7 @@ from custom_rules import TARGETS, priority_groups
 import shadowrocket as sr
 
 
-def match(host, rules, resolved=None):
+def match(host, rules, resolved=None, port=443):
     """Simulate domain and no-resolve IP rules, without DNS or device data."""
     try:
         address = ip_address(host)
@@ -17,6 +18,10 @@ def match(host, rules, resolved=None):
         if line.startswith("FINAL,"):
             return line.split(",")[1]
         kind, value, policy, *options = line.split(",")
+        if kind == "DST-PORT" and int(value) == port:
+            return policy
+        if kind == "DOMAIN-WILDCARD" and fnmatchcase(host.lower(), value):
+            return policy
         if kind == "DOMAIN" and host == value:
             return policy
         if kind == "DOMAIN-SUFFIX" and (host == value or host.endswith("." + value)):
@@ -80,23 +85,28 @@ class ShadowrocketTest(unittest.TestCase):
         prefixes = ("bds", "extlog", "pangolin", "pangolin-hl", "pangolin-lf", "pangolin-lq")
         custom = {
             "direct": {"+.snssdk.com", "+.modeldial.com", "+.shangou.com"},
+            "webrtc-cn": {"+.calls.example", "exact.calls.sample", "+.github.com"},
+            "proxy": {"outside.calls.example"},
             "ads": {f"+.{prefix}.snssdk.com" for prefix in prefixes}
                    | {"mmstat.com", "log.mmstat.com"},
         }
         # A checkout can contain yesterday's user overrides in the MRS files.
         # Keep the public test data independent of those choices.
         fixtures = {
-            "ads": {"+.ads.example", "+.mcs.snssdk.com", "+.i.snssdk.com",
+            "ads": {"+.ads.example", "+.ad.calls.example", "+.mcs.snssdk.com", "+.i.snssdk.com",
                     "+.graph.instagram.com", "+.graph-fallback.instagram.com"},
             "apple": {"+.apple.com"}, "microsoft": {"+.microsoft.com", "+.github.com"},
             "telegram-ip": {"192.0.2.0/24"},
-            "private": {"+.router.home"}, "private-ip": {"198.18.0.0/15"},
+            "private": {"+.router.home", "+.test"}, "private-ip": {"198.18.0.0/15"},
             "direct": {"+.cn", "exact.example.org", "+.both.example.org"},
             "proxy": {"+.both.example.org", "+.foreign.example.org"},
             "direct-ip": {"1.1.8.0/24", "2400:3200::/32", "192.0.2.0/24"},
         }
         with patch.object(sr, "decode", side_effect=lambda data, key: set(data)):
             output = sr.build(custom, lambda key: fixtures.get(key, {f"+.{key}.example"}))
+            cleared = sr.build({}, lambda key: fixtures.get(key, {f"+.{key}.example"}))
+            self.assertFalse(any(line for line in cleared["rules/webrtc-cn.list"].splitlines()
+                                 if line and not line.startswith(b"#")))
         self.assertNotIn(b".snssdk.com", output["rules/ads.list"])
         groups, body = output["shadowrocket.conf"].decode().split("[Rule]")
         policies = {line.split(" = ")[0] for line in groups.splitlines() if " = select," in line}
@@ -143,6 +153,11 @@ class ShadowrocketTest(unittest.TestCase):
             f"RULE-SET,{sr.BASE}/rules/cn-ip.list,DIRECT,no-resolve",
             "FINAL,国外网站",
         ])
+        for port in [*range(3478, 3482), 5349, *range(19302, 19310)]:
+            for host in ("calls.example", "a.calls.example", "1.1.8.1", "demo.test", "198.18.0.1"):
+                self.assertEqual(match(host, rules, port=port), "国外网站")
+            self.assertEqual(match("192.168.0.1", rules, port=port), "DIRECT")
+            self.assertEqual(match("turn.local", rules, port=port), "DIRECT")
         self.assertEqual(match("unknown.example.org", rules, resolved="1.1.8.1"), "国外网站")
         self.assertEqual(match("unknown.example.org", rules, resolved="2400:3200::1"), "国外网站")
         for prefix in prefixes:
@@ -158,6 +173,12 @@ class ShadowrocketTest(unittest.TestCase):
             "graph.instagram.com": "Instagram", "graph-fallback.instagram.com": "Instagram",
             "apple.com": "DIRECT", "microsoft.com": "DIRECT", "127.0.0.1": "DIRECT",
             "router.home": "DIRECT", "198.18.0.1": "DIRECT", "192.0.2.1": "Telegram",
+            "calls.example": "DIRECT", "one.two.calls.example": "DIRECT",
+            "outside.calls.example": "国外网站", "ad.calls.example": "REJECT",
+            "exact.calls.sample": "DIRECT", "child.exact.calls.sample": "国外网站",
+            "turn.calls.example": "国外网站", "cn.stuns.calls.example": "国外网站",
+            "stun1.calls.example": "国外网站", "return.calls.example": "DIRECT",
+            "notcalls.example": "国外网站", "calls.example.org": "国外网站",
             "both.example.org": "DIRECT", "a.b.both.example.org": "DIRECT",
             "exact.example.org": "DIRECT", "child.exact.example.org": "国外网站",
             "a.foreign.example.org": "国外网站", "1.1.8.1": "DIRECT", "2400:3200::1": "DIRECT",

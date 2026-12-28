@@ -123,9 +123,9 @@ def build(custom, mrs):
     selectors.extend(f"{name} = select,国外网站,{FILTER}" for name in SERVICES.values())
     output = {}
 
-    def publish(key, rules):
+    def publish(key, rules, *, allow_empty=False):
         lines = list(rules)
-        if not lines:
+        if not lines and not allow_empty:
             raise ValueError(f"Empty Shadowrocket list for {key}")
         header = "# Generated from Clash rules. Edit clash/custom.yaml for overrides.\n"
         output[f"rules/{key}.list"] = (header + "\n".join(lines) + "\n").encode("ascii")
@@ -152,6 +152,9 @@ def build(custom, mrs):
     # Keep logical conditions in [Rule] so remote lists stay plain rule sets.
     guarded = [rule + ",REJECT" for rule in rules if rule.startswith("AND,")]
     publish("ads", (rule for rule in rules if not rule.startswith("AND,")))
+    # Match RTC below ads and service rules. Keep it out of "decided".
+    # A comment-only file clears the old list when the last entry is removed.
+    publish("webrtc-cn", map(domain_rule, sorted(groups["webrtc-cn"])), allow_empty=True)
     publish("direct", map(domain_rule, sorted(set().union(*(public(key) for key in DIRECT)))))
 
     # Keep the explicit domestic AI and Google CN exceptions from the Clash scheme.

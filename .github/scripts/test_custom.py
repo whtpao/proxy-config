@@ -5,14 +5,14 @@ import subprocess
 import tempfile
 import unittest
 
-from custom_rules import TARGETS, merge, priority_files
+from custom_rules import PRIORITY_ONLY, TARGETS, merge, priority_files, read_custom
 
 
 class PriorityFilesTest(unittest.TestCase):
     def test_coverage_and_removal(self):
         empty = priority_files({})
-        self.assertEqual(len(empty), 21)
-        for key in (*TARGETS, "exclude-ads"):
+        self.assertEqual(len(empty), 22)
+        for key in (*TARGETS, *PRIORITY_ONLY):
             item = "192.0.2.0/24" if key.endswith("-ip") else "one.example.com"
             outputs = priority_files({key: {item}})
             self.assertEqual(outputs.keys(), empty.keys())
@@ -23,6 +23,21 @@ class PriorityFilesTest(unittest.TestCase):
             if key in ("ai", "google", "youtube", "telegram", "facebook", "instagram",
                        "twitter", "disney", "tiktok", "proxy"):
                 self.assertIn(item.encode(), outputs["overseas.txt"].splitlines())
+
+    def test_rtc_domains_stay_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "custom.yaml"
+            path.write_text("webrtc-cn: [+.Call.example, media.other.example]\n")
+            custom = read_custom(path)
+            outputs = priority_files(custom)
+            self.assertEqual(outputs["webrtc-cn.txt"].splitlines()[1:],
+                             [b"+.call.example", b"media.other.example"])
+            self.assertEqual(outputs["direct.txt"], priority_files({})["direct.txt"])
+            self.assertNotIn("webrtc-cn", TARGETS)
+            for invalid in ("[192.0.2.0/24]", "[+.com]", "[]\nwebrtc-cn: []"):
+                path.write_text("webrtc-cn: " + invalid + "\n")
+                with self.assertRaises(ValueError):
+                    read_custom(path)
 
     def test_exact_host_under_public_suffix(self):
         custom = {"proxy": {"example.org", "video.example.net"}}

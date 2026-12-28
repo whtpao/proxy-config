@@ -2,7 +2,7 @@
 from ipaddress import ip_network
 import unittest
 
-from custom_rules import TARGETS
+from custom_rules import TARGETS, read_custom
 from shadowrocket import ROOT, decode
 
 
@@ -27,6 +27,19 @@ class SharedSetsTest(unittest.TestCase):
                 actual = {"+" + line if line.startswith(".") else line for line in lines}
                 self.assertEqual(len(lines), len(actual))
                 self.assertEqual(actual, clash(key))
+
+    def test_rtc_app_domains(self):
+        expected = read_custom(ROOT / "clash/custom.yaml").get("webrtc-cn", set())
+        calls = (ROOT / "clash/priority/webrtc-cn.txt").read_text().splitlines()
+        self.assertEqual([s for s in calls if s and not s.startswith("#")], sorted(expected))
+        rocket_calls = []
+        for line in rocket("rules/webrtc-cn.list"):
+            if not line or line.startswith("#"):
+                continue
+            kind, host = line.split(",")
+            self.assertIn(kind, {"DOMAIN", "DOMAIN-SUFFIX"})
+            rocket_calls.append(("+." if kind == "DOMAIN-SUFFIX" else "") + host)
+        self.assertEqual(rocket_calls, sorted(expected))
 
     def test_private_and_cn_ip(self):
         for name, key in (("private", "private-ip"), ("cn-ip", "direct-ip")):

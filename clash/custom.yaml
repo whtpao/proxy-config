@@ -28,6 +28,91 @@ ads:
 # 跳过公共广告规则并继续分流。即使上级域名命中公共广告集，也可单独放行子域名。
 exclude-ads: []
 
+# 国内通话应用的域名直连清单。在广告、专属服务与 STUN/TURN 检查后匹配。
+# 只加业务域名，不放行整个共享云、通用端口或未经核验的 IP 网段。
+webrtc-cn:
+  # 微信通信、登录和音视频资源
+  - +.weixin.qq.com
+  - +.wx.qq.com
+  - +.wxs.qq.com
+  - +.weixin.com
+  - +.wechat.com
+  - +.wechatapp.com
+  - +.servicewechat.com
+  - +.weixinbridge.com
+  - +.wx.gtimg.com
+  - +.weixin.qq.com.cn
+  - +.wxqcloud.qq.com
+  - +.wxlivecdn.com
+  - +.qpic.wechatos.net
+  - +.wxapp.tc.qq.com
+  - +.wxapp.tc.qq.com.cn
+  - weixinf.tc.qq.com
+  - weixinf.tc.qq.com.cn
+  - vweixinf.tc.qq.com
+  - vweixinthumb.tc.qq.com
+  - vweixinthumb.tc.qq.com.cn
+  - snsvideo.c2c.qq.com.cn
+  - +.weixinconf.qq.com
+  - +.apd-pcdnwxlogin.teg.tencent-cloud.net
+  - +.wxappthumb.tc.qq.com
+  - +.wxappthumb.tc.qq.com.cn
+  - +.marscdnbypass-wxapp.tc.qq.com
+  - +.wx.qlogo.cn
+  - +.cwx.qlogo.cn
+  - +.cwxlive.qlogo.cn
+  - +.thirdwx.qlogo.cn
+  - +.mmsns.qpic.cn
+  - +.cmmsns.qpic.cn
+  - +.szmmsns.qpic.cn
+  - +.shmmsns.qpic.cn
+  - +.shsrcmmsns.qpic.cn
+  - +.szsrcmmsns.qpic.cn
+  - +.mmbiz.qpic.cn
+  - +.emoji.qpic.cn
+  # 钉钉、DingRTC 和会议资源。dingtalk.com 已含 mcs.dingtalk.com
+  - +.dingtalk.com
+  - +.dingtalk.cn
+  - +.dingtalk.net
+  - +.dingtalkapps.com
+  - +.dingtalkcloud.com
+  - +.dingrtc.com
+  - +.dingtalk.io
+  - +.dingtalk.com.cn
+  - +.dingding.xin
+  - +.laiwang.com
+  - mozi-conf-app.oss-cn-zhangjiakou.aliyuncs.com
+  - +.ddurl.to
+  - +.lwurl.to
+  - +.ztna-dingtalk.com
+  - +.dingstore.cn
+  - +.dtliving.alicdn.com
+  - +.lw.aliimg.com
+  - +.alidocs.oss-cn-zhangjiakou.aliyuncs.com
+  - +.aliding.alibaba.com
+  # 腾讯会议国内版的信令、媒体、白板、远控和备用服务
+  - +.meeting.tencent.com
+  - +.wemeet.tencent.com
+  - +.meeting.qq.com
+  - +.wemeet.qq.com
+  - +.tencentmeeting.cn
+  - +.txmeeting.tencent.com
+  - +.work.medialab.qq.com
+  - +.access.prtc.tencent.com
+  - +.config.xcast.qq.com
+  - +.xcast.netcond.qq.com
+  - +.wemeet.ctrl.qq.com
+  - +.wemeet.rc.qq.com
+  - +.wemeet-da2.qq.com
+  - +.wemeet-da.qq.com
+  - +.tencentmeeting.txdocs.qq.com
+  - +.down-30005.sz.gfp.tencent-cloud.com
+  - +.meeting-75420.picgzc.qpic.cn
+  - +.meeting-75420.pictestsz.qpic.cn
+  - +.meeting-75420.gzc.vod.tencent-cloud.com
+  - +.wemeetvirtualbg-75586.gzc.vod.tencent-cloud.com
+  - +.wemeet-liveplay-pro-1258344699.cos.ap-shanghai.myqcloud.com
+
 # 自定义海外域名，先于公共规则和本地直连白名单匹配
 proxy: []
 github: []

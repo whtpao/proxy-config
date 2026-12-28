@@ -51,7 +51,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js
 | 设置 | 默认值 | 作用 |
 | --- | --- | --- |
 | `ENABLE_IPV6` | `null` | 保留订阅原有的 `ipv6` 和 `dns.ipv6`。设为 `true` 或 `false` 同时开启或关闭两项，保留 DNS 启用状态、TUN 及系统网络设置 |
-| `ENABLE_CUSTOM_RULES` | `true` | 启用局域网、指定国内 AI、Apple、Microsoft、Steam 国区、国内游戏和国内域名及 IP 直连。关闭后仍保留专属服务、Google 域名和国外域名分流 |
+| `ENABLE_CUSTOM_RULES` | `true` | 启用国内通话分流和常用 STUN/TURN 保护、局域网、指定国内 AI、Apple、Microsoft、Steam 国区、国内游戏和国内域名及 IP 直连。关闭后仍保留专属服务、Google 域名和国外域名分流 |
 | `ENABLE_AD_BLOCK` | `true` | 启用本仓库的广告拦截，独立于机场自带的拦截 |
 | `KEEP_SUBSCRIPTION_RULES` | `false` | 保留订阅原兜底前的规则、子规则及其规则集。关闭后也会去掉机场的拒绝和广告规则，DNS 需要的集合除外 |
 | `KEEP_SUBSCRIPTION_GROUPS` | `false` | 复用订阅分组。关闭后按模板创建主组与 13 个跟随组，继续使用原节点和节点提供器 |
@@ -98,13 +98,13 @@ Netflix、AI、YouTube、Google、GitHub、Telegram、TikTok、Instagram、Faceb
 
 ### 当前匹配顺序
 
-Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方案先匹配 [自定义规则](#自定义规则)，再依次执行下列默认规则。
+Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方案先匹配[自定义的广告、代理和直连规则](#自定义规则)，再依次执行下列默认规则。
 
 1. **Netflix** 优先。按域名匹配，只有目标 IP 时才匹配 Netflix 网段。
 2. **广告拦截**使用 `category-ads-all`。放过 `graph.instagram.com`、`graph-fallback.instagram.com` 及其子域名，继续匹配后续规则。
-3. **局域网和指定国内 AI 直连**。先检查本机和私有域名，缺少域名时才检查私有 IP。随后按下表中的域名后缀判断国内 AI。
+3. **常用 STUN/TURN、局域网和指定国内 AI**。先检查[通话进程和 WebRTC](#国内-webrtc)，再检查本机和私有域名，缺少域名时才检查私有 IP。随后按下表中的域名后缀判断国内 AI。
 4. **专属服务代理**依次匹配 AI、YouTube、Google、GitHub、Telegram、TikTok、Instagram、Facebook、X（Twitter）和 Disney+。即使同时命中国内域名集也优先走专属组。Telegram 只在没有域名时匹配 IP 网段。
-5. **其余直连**依次匹配 Apple、Microsoft、Steam 国区、国内游戏和中国大陆域名。
+5. **其余直连**依次匹配 `webrtc-cn`、Apple、Microsoft、Steam 国区、国内游戏和中国大陆域名。
 6. **国外域名**交给「国外网站」，随后只对没有域名的请求判断国内 IP 直连，最后交给「漏网之鱼」。[小火箭](../README.md#shadowrocket小火箭)使用同一批国内外域名和国内 IP 网段，默认由「国外网站」兜底。
 
 如重新开启保留机场规则，原订阅中第一个 `MATCH` 或 `FINAL` 之前的普通规则插在第 4 和第 5 步之间。专属服务只提前处理订阅顶层中识别出的明确拒绝规则。启用机场规则可能改变其他网站的出口。
@@ -133,12 +133,13 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 
 ## 方式二 · 按需合并 YAML 片段
 
-单独使用片段不会自动引入自定义优先清单。需要完整优先级时，请使用新版覆写或规则方案。YAML 片段只提供规则，不会自动建立跟随关系。若要手动配置统一切换，在各服务的 `select` 组中把主组名放在 `proxies` 首项，后面列出可单独选择的节点。主组不能反向引用这些服务组。按下表顺序合并需要的片段。保留订阅中的明确拒绝和广告例外在前。手动合并时，将 `cn.yaml` 的两条规则分开放置，让专属服务先于国内域名，国外域名先于国内 IP。
+除通话片段引用的独立清单外，单独使用片段不会自动引入其他自定义优先清单。需要完整优先级时，请使用新版覆写或规则方案。YAML 片段只提供规则，不会自动建立跟随关系。若要手动配置统一切换，在各服务的 `select` 组中把主组名放在 `proxies` 首项，后面列出可单独选择的节点。主组不能反向引用这些服务组。按下表顺序合并需要的片段。保留订阅中的明确拒绝和广告例外在前。手动合并时，将 `cn.yaml` 的两条规则分开放置，让专属服务先于国内域名，国外域名先于国内 IP。
 
 | 配置片段 | 用途 | 插入位置 |
 | --- | --- | --- |
 | [netflix.yaml](rules/netflix.yaml) | Netflix、Fast.com 和 Netflix IP | 通用代理规则之前 |
 | [ads.yaml](rules/ads.yaml) | 广告域名拦截，保留 Instagram Graph API | Netflix 之后 |
+| [webrtc-cn.yaml](rules/webrtc-cn.yaml) | 常用 STUN/TURN 保护和国内通话应用直连 | 前三条在广告后、局域网前，最后一条在专属服务和其余订阅规则后、通用直连前 |
 | [local.yaml](rules/local.yaml) | 本机、局域网、私有域名和 IP 直连 | 广告拦截之后 |
 | [ai.yaml](rules/ai.yaml) | 指定国内 AI 直连，其余命中 AI 组的服务走代理 | 局域网之后、Google 之前 |
 | [youtube.yaml](rules/youtube.yaml) | YouTube 和视频资源 | Google 之前 |
@@ -164,11 +165,13 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 
 ## 自定义规则
 
-[custom.yaml](custom.yaml) 同时生成 Clash 的 23 个远程规则集和[小火箭主配置](../shadowrocket/shadowrocket.conf)中的自定义规则。小火箭用户请在发布后更新并使用主配置，详见[两端更新说明](../README.md#客户端何时生效)。只写公开的域名或网段。不要写订阅链接、节点地址或凭据。原 `custom-direct.txt` 的 7 条记录已迁到 `direct`。升级时必须重新加载一次新版脚本或规则方案，以注册新的远程清单。
+[custom.yaml](custom.yaml) 生成 Clash 的 23 个 MRS、独立文本清单和[小火箭主配置](../shadowrocket/shadowrocket.conf)中的自定义规则。小火箭用户请在发布后更新并使用主配置，详见[两端更新说明](../README.md#客户端何时生效)。只写公开的域名或网段。不要写订阅链接、节点地址或凭据。原 `custom-direct.txt` 的 7 条记录已迁到 `direct`。升级时必须重新加载一次新版脚本或规则方案，以注册新的远程清单。
 
 | 字段 | 合并目标 |
 | --- | --- |
 | `direct`、`ads`、`proxy` | 国内域名 `cn`、广告 `category-ads-all`、通用海外 `geolocation-!cn` |
+| `webrtc-cn` | [国内通话域名](priority/webrtc-cn.txt)，独立匹配，不并入公共 MRS |
+| `exclude-ads` | 公共广告例外，跳过广告判断后继续分流 |
 | `github`、`netflix`、`apple`、`microsoft` | 各自同名域名集 |
 | `ai` | 海外 AI 域名 `category-ai-!cn` |
 | `google`、`youtube`、`telegram`、`tiktok`、`instagram`、`facebook`、`twitter`、`disney` | 各自同名域名集 |
@@ -188,9 +191,21 @@ github:
 - `exclude-ads` 让命中的域名跳过公共广告集及本地广告备份，继续匹配后续规则。例如公共广告集有 `+.example.org`，可仅为 `login.example.org` 放行。若还命中自己的 `ads`，请先从 `ads` 移除冲突规则。
 - 删除自定义记录后，公共数据或本地快照中原有的规则仍然有效。
 
+### 国内 WebRTC
+
+在 [custom.yaml](custom.yaml) 已有的 `webrtc-cn` 列表中维护微信、钉钉、腾讯会议的专用域名。提交后会生成 [Clash 域名清单](priority/webrtc-cn.txt) 与 [Shadowrocket 规则集](../shadowrocket/rules/webrtc-cn.list)。两个文件都由工作流生成。最后一条删除后保留 `webrtc-cn: []`。删除只会取消这条优先匹配，域名仍可能命中国内公共规则。
+
+- **添加域名**时，`+.dingtalk.com` 已经覆盖 `mcs.dingtalk.com` 及其下级域名。共享云服务只添加核实过的业务主机，避免把整个 `qq.com`、`tencent.com`、`aliyuncs.com` 或 `myqcloud.com` 纳入本类。此处不填 IP、进程名或端口。
+- **公开 Clash 方案**在自定义强制策略、Netflix 和广告检查后识别常用 STUN/TURN。可识别的微信、钉钉和腾讯会议原生进程以及本地网络可直连。其余命中交给「国外网站」，节点不支持 UDP 时拒绝。普通通话域名在专属服务和保留的订阅规则之后、通用国内直连之前匹配。关闭 `ENABLE_CUSTOM_RULES` 会同时关闭本段通话规则。
+- **精简版**在 Mac 上为指定原生进程豁免 WebRTC 代理检查，保留广告拦截和显式策略后优先直连。iPhone 或查不到进程时依靠域名分流。两端先检查常用 STUN/TURN，再对普通流量使用 `cv_route_priority-webrtc-cn`。内置清单用于首次拉取失败且无缓存的情况，远程内容或有效缓存加载后替换它。
+- **小火箭**使用端口和常用主机名通配符识别 STUN/TURN，不依赖进程名。首次更新并使用主配置后，可单独刷新 `webrtc-cn.list`。两个客户端都应选支持 UDP 的代理节点。
+- **检查连接**时，`quic.conn.wemeet.qq.com:8080` 等业务地址应直连。浏览器连接 `stun.example.org:443` 或非本地目标的 3478–3481、5349、19302–19309 端口时应走代理。Clash 也识别以点或连字符分隔的 STUN/TURN 标签，包括常见数字后缀。规则只处理客户端接管的流量，无法识别所有自定义端口或任意点对点媒体连接。
+
+核对来源包括[腾讯会议防火墙指引](https://meeting.tencent.com/support/topic/1929/)、[阿里云 RTC 白名单](https://help.aliyun.com/zh/document_detail/2873220.html)、[钉钉域名规则](https://github.com/v2fly/domain-list-community/blob/master/data/dingtalk)和[微信公开清单](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Clash/WeChat/WeChat.list)。厂商防火墙清单还包括统计、共享云服务与海外业务，不宜全量转为直连规则。
+
 ### 冲突处理
 
-[生成器](../.github/scripts/custom_rules.py) 保留 23 个合并后的 MRS，另从 `custom.yaml` 单独生成[优先清单](priority/)。清单独立匹配，公共规则和本地内置快照都排在其后。无需修改或清空国内白名单。
+[生成器](../.github/scripts/custom_rules.py) 保留 23 个合并后的 MRS，另从 `custom.yaml` 单独生成[优先清单](priority/)。明确指定的策略优先于公共规则和本地快照。`webrtc-cn` 只对前面尚未决定的流量生效。无需修改或清空国内白名单。
 
 | 自定义项 | 同时命中的默认规则 | 新版结果 |
 | --- | --- | --- |
@@ -198,6 +213,7 @@ github:
 | `direct` | 海外服务、广告或其他代理 | 直连，包含原本受代理保护的地址 |
 | `github` | 国内直连或微软 | GitHub 组 |
 | `ads` | 国内直连或其他服务 | 精简版走「广告」组，默认阻挡，完整版默认拒绝 |
+| `webrtc-cn` | 公共广告或专属代理 | 保留更早的处理结果，普通业务域名直连 |
 | `exclude-ads` | 公共广告集或本地广告备份 | 跳过这次广告匹配，仍可能命中其他策略 |
 
 尽量不要把同一域名写入多个自定义分类。发生重叠时，按组顺序匹配，不比较域名长短。默认先查自定义广告，再查 Netflix、GitHub、其他海外服务、通用代理、Apple、Microsoft、直连。完整版本的其他海外服务顺序为 AI、YouTube、Google、Telegram、TikTok、Instagram、Facebook、X、Disney+。精简版把这些服务与通用代理合并交给「海外保护」。只有没有域名的请求才查自定义网段，顺序为 Netflix、Telegram、直连。公开版仍尊重 `ENABLE_AD_BLOCK` 和 `ENABLE_CUSTOM_RULES` 开关。
@@ -205,7 +221,7 @@ github:
 ### 更新与验证
 
 1. 提交到 `main` 后[查看同步结果](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml)。工作流从上游原始数据重新合并、去重并校验，失败时保留仓库上一版。请勿直接修改 `mrs/` 或 `priority/` 中的生成文件。
-2. Mac 和 iPhone 精简版各加载 11 份小型文本清单，公开完整版默认加载 20 份，均另有 23 个 MRS。空分类的清单只含注释，便于后续直接添加规则和清除旧记录。已有分类增删域名无需重导脚本。
+2. Mac 和 iPhone 精简版各加载 12 份小型文本清单，公开完整版默认加载 21 份，均另有 23 个 MRS。空分类的清单只含注释，便于后续直接添加规则和清除旧记录。已有分类增删域名无需重导脚本。
 3. 等待每 12 小时一次的检查，或手动刷新全部规则集。将域名从某分类移至另一分类时，需一起刷新旧、新清单及相关 MRS。GitHub Raw 可能短暂缓存旧版。建立新连接并检查匹配的 `cv_route_priority-` 规则，例如精简版的 `proxy` 对应 `cv_route_priority-overseas`。
 4. 优先匹配需要对应清单已经加载。下载失败时可沿用有效缓存。首次下载失败且无缓存时，尚未加载的自定义项无法覆盖原规则，流量可能按本地白名单直连。此时请先检查规则集加载状态。
 
