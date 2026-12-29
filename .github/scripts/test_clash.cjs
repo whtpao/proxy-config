@@ -6,7 +6,14 @@ const vm = require("node:vm");
 const read = file => fs.readFileSync(path.join(__dirname, "../../clash", file), "utf8");
 const script = read("override.js");
 const enhanced = read("override-stun.js");
-const settings = { ...JSON.parse(read("settings.json")), WEBRTC_STUN_GUARD: false };
+const iphone = read("override-ios.js");
+const settings = { ...JSON.parse(read("settings.json")), WEBRTC_STUN_GUARD: false, WEBRTC_IOS_CALLS: false };
+const iosFlags = { WEBRTC_STUN_GUARD: true, WEBRTC_IOS_CALLS: true };
+const mediaKey = "cv_route_priority-dingrtc-cn-ip";
+const callKey = "cv_route_priority-webrtc-cn";
+const iosSnippet = read("rules/webrtc-ios.yaml");
+const iosRules = iosSnippet.split("\n").filter(s => s.startsWith("  - ")).map(s => s.slice(4));
+assert.equal(iosRules.length, 5);
 const template = read("template.js");
 const group = (name, ...proxies) => ({ name, type: "select", proxies });
 const sample = {
@@ -44,11 +51,13 @@ for (const host of hosts) {
   assert.deepEqual(run(script, sample, host), compatible);
   assert.deepEqual(run(enhanced, sample, host),
     run(template, sample, { ...settings, WEBRTC_STUN_GUARD: true, ...host }));
+  assert.deepEqual(run(iphone, sample, host), run(template, sample, { ...settings, ...iosFlags, ...host }));
 }
 // With absent, mixed or incomplete host bindings, never send PROTOCOL to a generic Mihomo client.
 for (const host of [{}, { __clashScriptConfig: "{}" }, { __hakoScriptProfileName: "" },
                     { __clashScriptConfig: "{}", __hakoScriptProfileName: "test" }]) {
   assert.deepEqual(run(enhanced, sample, host), compatible);
+  assert.deepEqual(run(iphone, sample, host), compatible);
 }
 const nativeApps = ["WeChat", "WeChatHelper", "DingTalk", "DingMeeting", "DingMeetingBuddy",
   "TencentMeeting", "WemeetLauncher"];
@@ -79,6 +88,32 @@ for (const ads of bool) for (const custom of bool) for (const ipv6 of [true, fal
   // Changing the variant must preserve every other rule, group, provider and profile field.
   guarded.rules = guarded.rules.map(rule => rule.replace(",(PROTOCOL,STUN)", ""));
   assert.deepEqual(guarded, out);
+  const mobile = run(template, sample, { ...flags, ...iosFlags, ...hosts[count % 2] });
+  if (custom) {
+    const providers = mobile["rule-providers"];
+    assert.equal(providers[mediaKey].behavior, "ipcidr");
+    assert.equal(providers[mediaKey].format, "text");
+    assert(providers[mediaKey].url.endsWith("/clash/priority/dingrtc-cn-ip.txt"));
+    assert(iosSnippet.includes(providers[mediaKey].url) && iosSnippet.includes(providers[callKey].url));
+    assert(!mobile.rules.some(r => r.includes("PROCESS-NAME,")));
+    const i = mobile.rules.findIndex(r => r.includes("PROTOCOL,STUN"));
+    const [lan, proxy, reject, media] = mobile.rules.slice(i, i + 4);
+    assert.deepEqual(mobile.rules.slice(i, i + 4), iosRules.slice(0, 4));
+    assert(lan.endsWith(",DIRECT") && lan.includes("cv_route_webrtc-lan,no-resolve"));
+    assert(proxy.endsWith(",🌐 国外网站"));
+    assert.equal(reject, proxy.replace(/,[^,]+$/, ",REJECT"));
+    const test = media.slice(0, -",DIRECT".length);
+    assert.equal(test, "AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000)," +
+      "(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET," + mediaKey + ",no-resolve))))");
+    const extra = ",(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET," + callKey + "),(" + test + ")))))))";
+    assert.equal(proxy.replace(extra, ""), out.rules[i + 1]);
+    assert.equal(mobile.rules.filter(r => r.includes(extra)).length, 3);
+    assert(i + 3 < mobile.rules.indexOf(iosRules[4]));
+    // Normalizing only the four RTC rules and the new provider must restore the compatible profile.
+    mobile.rules.splice(i, 4, ...out.rules.slice(i, i + 3));
+    delete providers[mediaKey];
+  }
+  assert.deepEqual(mobile, out);
   const groups = out["proxy-groups"];
   const sets = out["rule-providers"];
   const main = groups[0].name;
@@ -143,6 +178,28 @@ for (const ads of bool) for (const custom of bool) for (const ipv6 of [true, fal
   assert.equal(fallback.proxies[0], follow ? "DIRECT" : main);
   assert.equal(groups.filter(g => g["default-selected"] === main).length, follow ? 12 : 13);
   count++;
+}
+
+// A subscription can already own our preferred provider names. An exception must never
+// silently point at an unrelated subscription list or register its own list twice.
+const collision = run(template, {
+  ...sample,
+  "rule-providers": {
+    [callKey]: { type: "inline", behavior: "domain", payload: ["unrelated.example"] },
+    [mediaKey]: { type: "inline", behavior: "ipcidr", payload: ["192.0.2.0/24"] }
+  },
+  rules: ["RULE-SET," + callKey + ",Media", "RULE-SET," + mediaKey + ",Media,no-resolve"]
+}, { ...settings, ...iosFlags, ...hosts[0], ENABLE_CUSTOM_RULES: true, KEEP_SUBSCRIPTION_RULES: true });
+for (const key of [callKey, mediaKey]) {
+  const resolved = key + "_2";
+  assert.equal(collision["rule-providers"][key].type, "inline");
+  assert.equal(collision["rule-providers"][resolved].type, "http");
+  assert(!collision["rule-providers"][key + "_3"]);
+  const checks = collision.rules.filter(r => r.includes("PROTOCOL,STUN"));
+  assert.equal(checks.length, 3);
+  assert(checks.every(r => r.includes("RULE-SET," + resolved)));
+  assert(collision.rules.some(r => r.endsWith(",DIRECT") && !r.includes("PROTOCOL,STUN") &&
+    r.includes("RULE-SET," + resolved)));
 }
 
 const chain = {
@@ -237,4 +294,4 @@ for (const g of providerOnly["proxy-groups"]) {
   assert.equal(g["empty-fallback"], "REJECT");
   assert(g["exclude-type"].split("|").includes("Direct"));
 }
-console.log("Both scripts, %d switch combinations per variant, dependencies and domain packing passed.", count);
+console.log("All three scripts, %d switch combinations per variant, dependencies and domain packing passed.", count);

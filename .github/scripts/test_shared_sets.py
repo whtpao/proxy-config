@@ -41,6 +41,13 @@ class SharedSetsTest(unittest.TestCase):
             rocket_calls.append(("+." if kind == "DOMAIN-SUFFIX" else "") + host)
         self.assertEqual(rocket_calls, sorted(expected))
 
+    def test_iphone_media_priority(self):
+        key = "dingrtc-cn-ip"
+        expected = read_custom(ROOT / "clash/custom.yaml").get(key, set())
+        lines = (ROOT / f"clash/priority/{key}.txt").read_text().splitlines()
+        self.assertEqual([s for s in lines if s and not s.startswith("#")], sorted(expected))
+        self.assertNotIn(key, TARGETS)
+
     def test_private_and_cn_ip(self):
         for name, key in (("private", "private-ip"), ("cn-ip", "direct-ip")):
             with self.subTest(name=name):

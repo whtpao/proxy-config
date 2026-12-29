@@ -21,7 +21,12 @@ def unique_keys(items):
     return result
 
 
-def render(template, raw, *, stun=False):
+VARIANTS = {"override.js": "standard", "override-stun.js": "mac", "override-ios.js": "ios"}
+
+
+def render(template, raw, *, variant="standard"):
+    if variant not in VARIANTS.values():
+        raise ValueError("Invalid Clash variant")
     settings = json.loads(raw, object_pairs_hook=unique_keys)
     # The independent entry selector is used only by the Project Clash scheme.
     if isinstance(settings, dict) and "AUTO_TEST_INTERVAL_MINUTES" in settings:
@@ -43,8 +48,9 @@ def render(template, raw, *, stun=False):
     if template.splitlines().count(MARKER) != 1 or template.count(MARKER) != 1:
         raise ValueError("Expected one settings marker in template.js")
     lines = ["// 自动生成，请修改 clash/settings.json 或 clash/template.js。"]
-    # Both variants share all user settings. Only the Project Clash build opts in.
-    lines.append(f"const WEBRTC_STUN_GUARD = {json.dumps(stun)};")
+    # Do not infer the platform from a subscription name. The user selects one build.
+    lines.append(f"const WEBRTC_STUN_GUARD = {json.dumps(variant != 'standard')};")
+    lines.append(f"const WEBRTC_IOS_CALLS = {json.dumps(variant == 'ios')};")
     lines.extend(f"const {k} = {json.dumps(settings[k])};" for k in KEYS)
     return template.replace(MARKER, "\n".join(lines))
 
@@ -52,8 +58,8 @@ def render(template, raw, *, stun=False):
 def main():
     template = (CLASH / "template.js").read_text(encoding="utf-8")
     settings = (CLASH / "settings.json").read_text(encoding="utf-8")
-    for name, stun in (("override.js", False), ("override-stun.js", True)):
-        data = render(template, settings, stun=stun).encode("utf-8")
+    for name, variant in VARIANTS.items():
+        data = render(template, settings, variant=variant).encode("utf-8")
         subprocess.run(["node", "--check", "-"], input=data, check=True)
         output = CLASH / name
         if not output.exists() or output.read_bytes() != data:

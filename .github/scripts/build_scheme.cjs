@@ -6,17 +6,17 @@ const vm = require("node:vm");
 const base = path.join(__dirname, "../../clash");
 const read = name => fs.readFileSync(path.join(base, name), "utf8");
 const settings = JSON.parse(read("settings.json"));
-// The public compatibility URL stays usable on iPhone. Build the opt-in
-// Project Clash variant with exactly the same settings, nodes and rule sets.
-function routing(stun) {
+// Render the three entry points from the same template, with no subscription data.
+function routing(variant) {
   return vm.runInNewContext(
     read("template.js") + "\n({ config: main({}), info: INFO.source })",
     { ...settings, KEEP_SUBSCRIPTION_RULES: false, KEEP_SUBSCRIPTION_GROUPS: false,
-      FOLLOW_SUBSCRIPTION_MATCH: false, WEBRTC_STUN_GUARD: stun,
+      FOLLOW_SUBSCRIPTION_MATCH: false, WEBRTC_STUN_GUARD: variant !== "standard",
+      WEBRTC_IOS_CALLS: variant === "ios",
       __clashScriptConfig: "{}", __clashScriptProfileName: "" }, { timeout: 3000 }
   );
 }
-const { config, info } = routing(false);
+const { config, info } = routing("standard");
 const groups = config["proxy-groups"];
 const sets = config["rule-providers"];
 const main = groups[0].name;
@@ -72,14 +72,14 @@ for (const g of groups) {
   if (g.name === main) output.push(...entryGroups());
 }
 output.push("", "rule-providers:");
-for (const [key, p] of Object.entries(sets)) {
+function emitProvider(lines, key, p) {
   assert.match(key, /^cv_route_[a-z0-9@!-]+$/);
   assert(["domain","ipcidr"].includes(p.behavior));
-  output.push("  " + key + ":", "    type: " + p.type, "    behavior: " + p.behavior);
+  lines.push("  " + key + ":", "    type: " + p.type, "    behavior: " + p.behavior);
   if (p.type === "inline") {
     assert(p.payload.length > 0);
-    output.push("    payload:");
-    for (const item of p.payload) output.push("      - " + quote(item));
+    lines.push("    payload:");
+    for (const item of p.payload) lines.push("      - " + quote(item));
   } else {
     assert.equal(p.type, "http");
     const priority = key.startsWith("cv_route_priority-");
@@ -87,16 +87,28 @@ for (const [key, p] of Object.entries(sets)) {
     assert.equal(p.proxy, main);
     const prefix = "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/";
     assert(p.url.startsWith(prefix + (priority ? "priority/" : "mrs/")) && fs.existsSync(path.join(base, p.url.slice(prefix.length))));
-    output.push("    format: " + p.format, "    url: " + quote(p.url), "    path: " + quote(p.path),
+    lines.push("    format: " + p.format, "    url: " + quote(p.url), "    path: " + quote(p.path),
       "    interval: " + p.interval, "    proxy: " + quote(main));
   }
 }
+for (const [key, p] of Object.entries(sets)) emitProvider(output, key, p);
 
 // Flatten service tables for the rule editor. If UDP skips a selected node,
 // repeat the same condition with REJECT before any broader DIRECT rule.
-function writeScheme(name, source, enhanced) {
-  // Only match conditions may change. Never silently reuse different groups, tables or providers.
-  for (const field of ["proxy-groups", "rule-providers", "sub-rules"]) {
+function writeScheme(name, variant) {
+  const source = variant === "standard" ? config : routing(variant).config;
+  const lines = output.slice();
+  const mediaKey = "cv_route_priority-dingrtc-cn-ip";
+  const providers = source["rule-providers"];
+  const shared = { ...providers };
+  // The iPhone variant adds exactly one scoped IP provider and no groups or service tables.
+  if (variant === "ios" && settings.ENABLE_CUSTOM_RULES) {
+    assert.equal(providers[mediaKey].behavior, "ipcidr");
+    emitProvider(lines, mediaKey, providers[mediaKey]);
+    delete shared[mediaKey];
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(shared)), JSON.parse(JSON.stringify(sets)));
+  for (const field of ["proxy-groups", "sub-rules"]) {
     assert.equal(JSON.stringify(source[field]), JSON.stringify(config[field]));
   }
   const rules = [];
@@ -131,21 +143,24 @@ function writeScheme(name, source, enhanced) {
     } else rules.push(r);
   }
   assert(rules.at(-1).startsWith("MATCH,"));
-  const lines = output.slice();
-  if (enhanced) {
-    lines.unshift("# Project Clash 增强版 · 需支持 STUN 协议识别。关闭同类覆写，iPhone 默认使用 rule-scheme.yaml。");
+  if (variant === "mac") {
+    lines.unshift("# Project Clash Mac 增强版 · 需支持 STUN 协议识别。关闭同类覆写，iPhone 请用 rule-scheme-ios.yaml。");
+  } else if (variant === "ios") {
+    lines.unshift("# Project Clash iPhone 版 · 默认启用 STUN 增强保护和国内通话目标例外。请关闭同类覆写。");
+    assert(!rules.some(rule => rule.includes("PROCESS-NAME,")));
   }
   const guarded = rules.filter(rule => rule.includes("PROTOCOL,STUN"));
-  assert.equal(guarded.length, enhanced && settings.ENABLE_CUSTOM_RULES ? 3 : 0);
+  assert.equal(guarded.length, variant !== "standard" && settings.ENABLE_CUSTOM_RULES ? 3 : 0);
   lines.push("", "rules:");
   for (const rule of rules) {
-    for (const [, key] of rule.matchAll(/RULE-SET,([^,)]+)/g)) assert(Object.hasOwn(sets, key));
+    for (const [, key] of rule.matchAll(/RULE-SET,([^,)]+)/g)) assert(Object.hasOwn(providers, key));
     const target = rule.slice(rule.lastIndexOf(",") + 1);
     assert(names.has(target) || ["DIRECT","REJECT"].includes(target));
     lines.push("  - " + quote(rule));
   }
   fs.writeFileSync(path.join(base, name), lines.join("\n") + "\n");
-  console.log(name, groups.length + 1 + frontChoices.length, "groups,", Object.keys(sets).length, "providers,", rules.length, "rules");
+  console.log(name, groups.length + 1 + frontChoices.length, "groups,", Object.keys(providers).length, "providers,", rules.length, "rules");
 }
-writeScheme("rule-scheme.yaml", config, false);
-writeScheme("rule-scheme-stun.yaml", routing(true).config, true);
+writeScheme("rule-scheme.yaml", "standard");
+writeScheme("rule-scheme-stun.yaml", "mac");
+writeScheme("rule-scheme-ios.yaml", "ios");

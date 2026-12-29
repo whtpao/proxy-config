@@ -30,10 +30,10 @@ class PublishTest(unittest.TestCase):
             # A settings change can trigger both jobs before the separate JS
             # build has published. Test the new render in that case.
             if kind == "clash":
-                for name, stun in OVERRIDES.items():
+                for name, variant in OVERRIDES.items():
                     expected[name] = render(
                         Path("clash/template.js").read_text(encoding="utf-8"),
-                        Path("clash/settings.json").read_text(encoding="utf-8"), stun=stun).encode("utf-8")
+                        Path("clash/settings.json").read_text(encoding="utf-8"), variant=variant).encode("utf-8")
             bundle = archive({p.removeprefix(prefix): data for p, data in expected.items()})
             self.assertEqual(read_bundle(bundle, kind, paths), expected)
 
@@ -64,22 +64,25 @@ class PublishTest(unittest.TestCase):
 
     def test_stun_scheme_cannot_replace_compatible_scheme(self):
         files = {Path(p).name: Path(p).read_bytes() for p in SCHEMES}
-        for name, stun in OVERRIDES.items():
+        for name, variant in OVERRIDES.items():
             files[Path(name).name] = render(
                 Path("clash/template.js").read_text(encoding="utf-8"),
-                Path("clash/settings.json").read_text(encoding="utf-8"), stun=stun).encode()
+                Path("clash/settings.json").read_text(encoding="utf-8"), variant=variant).encode()
         a, b = "rule-scheme.yaml", "rule-scheme-stun.yaml"
-        for broken in ({a: files[b], b: files[a]}, {b: files[b] + b'  - "MATCH,DIRECT"\n'}):
+        c = "rule-scheme-ios.yaml"
+        for broken in ({a: files[b], b: files[a]}, {b: files[b] + b'  - "MATCH,DIRECT"\n'},
+                       {c: files[b]}, {c: files[c] + b'  - "MATCH,DIRECT"\n'}):
             with self.assertRaisesRegex(ValueError, "scheme variants"):
                 read_bundle(archive({**files, **broken}), "clash", CLASH)
 
     def test_stun_script_cannot_replace_compatible_script(self):
         template = Path("clash/template.js").read_text(encoding="utf-8")
         settings = Path("clash/settings.json").read_text(encoding="utf-8")
-        for name, stun in OVERRIDES.items():
-            swapped = render(template, settings, stun=not stun).encode("utf-8")
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "does not match"):
-                read_bundle(archive({Path(name).name: swapped}), "clash", CLASH)
+        for name, variant in OVERRIDES.items():
+            for other in set(OVERRIDES.values()) - {variant}:
+                swapped = render(template, settings, variant=other).encode("utf-8")
+                with self.subTest(name=name, other=other), self.assertRaisesRegex(ValueError, "does not match"):
+                    read_bundle(archive({Path(name).name: swapped}), "clash", CLASH)
 
 
 if __name__ == "__main__":

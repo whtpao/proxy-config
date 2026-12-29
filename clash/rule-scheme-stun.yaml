@@ -1,4 +1,4 @@
-# Project Clash 增强版 · 需支持 STUN 协议识别。关闭同类覆写，iPhone 默认使用 rule-scheme.yaml。
+# Project Clash Mac 增强版 · 需支持 STUN 协议识别。关闭同类覆写，iPhone 请用 rule-scheme-ios.yaml。
 # Project Clash 规则方案 · 在配置中另选节点来源，使用规则模式。
 # 从公开模板生成，不含节点、账号、订阅、DNS 或 TUN 设置。
 # 请勿同时启用同仓库的 override.js。

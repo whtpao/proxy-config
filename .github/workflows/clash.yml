@@ -12,8 +12,11 @@ on:
       - 'clash/template.js'
       - 'clash/override.js'
       - 'clash/override-stun.js'
+      - 'clash/override-ios.js'
       - 'clash/rule-scheme.yaml'
       - 'clash/rule-scheme-stun.yaml'
+      - 'clash/rule-scheme-ios.yaml'
+      - 'clash/rules/webrtc-*.yaml'
       - '.github/scripts/build_scheme.cjs'
       - '.github/scripts/build_clash.py'
       - '.github/scripts/test_clash.cjs'
@@ -57,8 +60,10 @@ jobs:
           path: |
             clash/override.js
             clash/override-stun.js
+            clash/override-ios.js
             clash/rule-scheme.yaml
             clash/rule-scheme-stun.yaml
+            clash/rule-scheme-ios.yaml
 
   publish:
     needs: build

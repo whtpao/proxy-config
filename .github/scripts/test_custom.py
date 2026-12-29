@@ -11,7 +11,7 @@ from custom_rules import PRIORITY_ONLY, TARGETS, merge, priority_files, read_cus
 class PriorityFilesTest(unittest.TestCase):
     def test_coverage_and_removal(self):
         empty = priority_files({})
-        self.assertEqual(len(empty), 22)
+        self.assertEqual(len(empty), 23)
         for key in (*TARGETS, *PRIORITY_ONLY):
             item = "192.0.2.0/24" if key.endswith("-ip") else "one.example.com"
             outputs = priority_files({key: {item}})
@@ -23,6 +23,19 @@ class PriorityFilesTest(unittest.TestCase):
             if key in ("ai", "google", "youtube", "telegram", "facebook", "instagram",
                        "twitter", "disney", "tiktok", "proxy"):
                 self.assertIn(item.encode(), outputs["overseas.txt"].splitlines())
+
+    def test_media_ranges_do_not_enter_generic_direct(self):
+        media = "dingrtc-cn-ip"
+        outputs = priority_files({media: {"192.0.2.0/24"}})
+        self.assertNotIn(media, TARGETS)
+        self.assertEqual(outputs[media + ".txt"].splitlines()[1:], [b"192.0.2.0/24"])
+        self.assertEqual(outputs["direct-ip.txt"], priority_files({})["direct-ip.txt"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "custom.yaml"
+            for bad in ("media.example", "192.0.2.1/24", "192.0.2.1"):
+                path.write_text(f"{media}: [{bad}]\n")
+                with self.assertRaises(ValueError):
+                    read_custom(path)
 
     def test_rtc_domains_stay_separate(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,6 +1,7 @@
 // Clash Verge Rev / Mihomo 分流覆写。只使用当前配置提供的节点。
 // 自动生成，请修改 clash/settings.json 或 clash/template.js。
 const WEBRTC_STUN_GUARD = true;
+const WEBRTC_IOS_CALLS = false;
 const ENABLE_IPV6 = null;
 const ENABLE_CUSTOM_RULES = true;
 const ENABLE_AD_BLOCK = true;
@@ -1163,9 +1164,10 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
     rules.push("AND,((RULE-SET," + ads + "),(NOT,((" + customSet("exclude-ads") + "))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),REJECT");
   }
 
+  // iPhone 版的协议例外与后面的直连规则引用同一份清单，避免重复注册规则集。
+  let callDomains;
   if (ENABLE_CUSTOM_RULES) {
-    // 先处理常见 STUN/TURN。可识别的原生通话进程和局域网可以跳过代理。
-    // iOS 和进程未知时采用同一保护策略。不要按整个 UDP 协议放行。
+    // 常用 STUN/TURN 端口和主机名独立匹配，通话域名不能绕过这两项。
     const rtcTests = [
       "DST-PORT,3478-3481/5349/19302-19309",
       "DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)"
@@ -1174,7 +1176,18 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
     const projectClash =
       (typeof __hakoScriptConfig === "string" && typeof __hakoScriptProfileName === "string") ||
       (typeof __clashScriptConfig === "string" && typeof __clashScriptProfileName === "string");
-    if (WEBRTC_STUN_GUARD && projectClash) rtcTests.push("PROTOCOL,STUN");
+    const inspectSTUN = WEBRTC_STUN_GUARD && projectClash;
+    const ios = WEBRTC_IOS_CALLS && inspectSTUN;
+    let dingMedia;
+    if (ios) {
+      callDomains = customSet("webrtc-cn");
+      // IP 类型的 customSet 已要求无域名，并使用 no-resolve。限制到媒体端口和 UDP。
+      dingMedia = "AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(" + customSet("dingrtc-cn-ip") + "))";
+      const exceptions = anyOf([callDomains, dingMedia]);
+      rtcTests.push("AND,((PROTOCOL,STUN),(NOT,(" + exceptions + ")))");
+    } else if (inspectSTUN) {
+      rtcTests.push("PROTOCOL,STUN");
+    }
     const rtc = anyOf(rtcTests);
     const calls = anyOf(["WeChat", "WeChatHelper", "DingTalk", "DingMeeting", "DingMeetingBuddy",
       "TencentMeeting", "WemeetLauncher"].map(name => "PROCESS-NAME," + name));
@@ -1188,9 +1201,12 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
     };
     const local = anyOf(["DOMAIN-SUFFIX,localhost", "DOMAIN-SUFFIX,local", "DOMAIN-SUFFIX,lan",
       "DOMAIN-SUFFIX,home.arpa", "AND,(" + noHost + ",(RULE-SET," + lanIP + ",no-resolve))"]);
-    rules.push("AND,(" + rtc + ",(OR,(" + local + "," + calls + "))),DIRECT");
+    // iOS 无法按进程分流。Mac 仍只为可识别的原生通话进程和局域网豁免。
+    const bypass = ios ? local : "(OR,(" + local + "," + calls + "))";
+    rules.push("AND,(" + rtc + "," + bypass + "),DIRECT");
     const test = rtc.slice(1, -1);
     rules.push(test + "," + routes.foreign, test + ",REJECT");
+    if (ios) rules.push(dingMedia + ",DIRECT");
 
     rules.push("DOMAIN,localhost,DIRECT", "DOMAIN-SUFFIX,local,DIRECT", "DOMAIN-SUFFIX,lan,DIRECT");
     rules.push("RULE-SET," + remoteSet("private-domain", "private", false) + ",DIRECT");
@@ -1228,7 +1244,7 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
   append(priority.ordinary, rules);
   if (ENABLE_CUSTOM_RULES) {
     // 单独维护通话域名，不覆盖广告与专属服务，不写入通用国内域名集。
-    prefer("webrtc-cn", "DIRECT");
+    rules.push((callDomains || customSet("webrtc-cn")) + ",DIRECT");
     for (const key of ["apple", "microsoft", "steam@cn", "category-games@cn"]) {
       rules.push("RULE-SET," + remoteSet(key, key, false) + ",DIRECT");
     }

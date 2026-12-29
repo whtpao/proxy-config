@@ -1,13 +1,18 @@
 """Stage only existing generated files, without extracting or running an artifact."""
 from pathlib import Path
+import json
 import re
 import stat
 import subprocess
 import sys
 from zipfile import ZipFile
 
-OVERRIDES = {"clash/override.js": False, "clash/override-stun.js": True}
-SCHEMES = {"clash/rule-scheme.yaml", "clash/rule-scheme-stun.yaml"}
+# The isolated publisher imports only the generator from this checkout, never from the bundle.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_clash import VARIANTS, render
+
+OVERRIDES = {"clash/" + name: variant for name, variant in VARIANTS.items()}
+SCHEMES = {"clash/rule-scheme.yaml", "clash/rule-scheme-stun.yaml", "clash/rule-scheme-ios.yaml"}
 CLASH = set(OVERRIDES) | SCHEMES
 RULES = re.compile(
     r"clash/(?:priority/[\w-]+\.txt|mrs/(?:geosite|geoip)/[\w@!-]+\.mrs)"
@@ -29,10 +34,8 @@ def allowed(kind):
 def check_config(name, data, paths):
     if name in OVERRIDES:
         # Compare bytes with the trusted checkout without running the artifact.
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from build_clash import render
         expected_js = render(Path("clash/template.js").read_text(encoding="utf-8"),
-                             Path("clash/settings.json").read_text(encoding="utf-8"), stun=OVERRIDES[name])
+                             Path("clash/settings.json").read_text(encoding="utf-8"), variant=OVERRIDES[name])
         if data != expected_js.encode("utf-8"):
             raise ValueError("Clash override does not match the template and settings")
     if name == "shadowrocket/shadowrocket.conf":
@@ -53,8 +56,28 @@ def check_config(name, data, paths):
                 raise ValueError("Unexpected Clash rule source")
 
 
+def expected_ios_body(standard):
+    """Permit only the checked-in iPhone RTC block and its one extra provider."""
+    if b"\n  cv_route_priority-webrtc-cn:" not in standard:
+        return standard
+
+    def guards(name):
+        text = Path(f"clash/rules/webrtc-{name}.yaml").read_text(encoding="utf-8")
+        rules = [s[4:] for s in text.splitlines() if s.startswith("  - ")]
+        if not rules or rules[-1] != "RULE-SET,cv_route_priority-webrtc-cn,DIRECT":
+            raise ValueError("Invalid WebRTC snippet")
+        return "".join("  - " + json.dumps(r, ensure_ascii=False) + "\n" for r in rules[:-1]).encode()
+
+    original = guards("cn")
+    ip = re.search(rb"^  cv_route_priority-direct-ip:\n(?:    [^\n]+\n)+", standard, re.M)
+    if not ip or standard.count(original) != 1 or standard.count(b"\n\nrules:\n") != 1:
+        raise ValueError("Missing WebRTC block in standard scheme")
+    media = ip.group().replace(b"direct-ip", b"dingrtc-cn-ip")
+    return standard.replace(original, guards("ios")).replace(b"\n\nrules:\n", b"\n" + media + b"\nrules:\n")
+
+
 def read_bundle(archive, kind, paths):
-    # Upload-artifact strips the common parent (clash/ for both variants).
+    # Upload-artifact strips the common parent (clash/ for all three variants).
     prefix = "clash/" if kind == "clash" else ""
     files = {}
     with ZipFile(archive) as bundle:
@@ -80,6 +103,9 @@ def read_bundle(archive, kind, paths):
         if (not header.startswith(b"#") or b"PROTOCOL,STUN" in standard
                 or enhanced.count(marker) != count or enhanced.replace(marker, b"") != standard):
             raise ValueError("Inconsistent Clash rule scheme variants")
+        ios_header, _, ios = files["clash/rule-scheme-ios.yaml"].partition(b"\n")
+        if not ios_header.startswith(b"# Project Clash iPhone ") or ios != expected_ios_body(standard):
+            raise ValueError("Inconsistent iPhone rule scheme variants")
     return files
 
 
