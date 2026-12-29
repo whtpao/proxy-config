@@ -2,7 +2,7 @@
 from ipaddress import ip_network
 import unittest
 
-from custom_rules import TARGETS, read_custom
+from custom_rules import MEDIA_IP, TARGETS, read_custom
 from shadowrocket import ROOT, decode
 
 
@@ -42,11 +42,12 @@ class SharedSetsTest(unittest.TestCase):
         self.assertEqual(rocket_calls, sorted(expected))
 
     def test_iphone_media_priority(self):
-        key = "dingrtc-cn-ip"
-        expected = read_custom(ROOT / "clash/custom.yaml").get(key, set())
-        lines = (ROOT / f"clash/priority/{key}.txt").read_text().splitlines()
-        self.assertEqual([s for s in lines if s and not s.startswith("#")], sorted(expected))
-        self.assertNotIn(key, TARGETS)
+        custom = read_custom(ROOT / "clash/custom.yaml")
+        for key in MEDIA_IP:
+            expected = custom.get(key, set())
+            lines = (ROOT / f"clash/priority/{key}.txt").read_text().splitlines()
+            self.assertEqual([s for s in lines if s and not s.startswith("#")], sorted(expected))
+            self.assertNotIn(key, TARGETS)
 
     def test_private_and_cn_ip(self):
         for name, key in (("private", "private-ip"), ("cn-ip", "direct-ip")):

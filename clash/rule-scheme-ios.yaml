@@ -3045,6 +3045,14 @@ rule-providers:
     path: "./ruleset/cv-universal/priority-dingrtc-cn-ip.txt"
     interval: 43200
     proxy: "🚀 节点选择"
+  cv_route_priority-wemeet-cn-ip:
+    type: http
+    behavior: ipcidr
+    format: text
+    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/wemeet-cn-ip.txt"
+    path: "./ruleset/cv-universal/priority-wemeet-cn-ip.txt"
+    interval: 43200
+    proxy: "🚀 节点选择"
 
 rules:
   - "RULE-SET,cv_route_priority-ads,REJECT"
@@ -3083,10 +3091,11 @@ rules:
   - "OR,((AND,((DOMAIN-REGEX,.),(OR,((RULE-SET,cv_route_netflix-domain-backup),(RULE-SET,cv_route_netflix-domain))))),(AND,((NOT,((DOMAIN-REGEX,.))),(OR,((RULE-SET,cv_route_netflix-ip-backup,no-resolve),(RULE-SET,cv_route_netflix-ip,no-resolve)))))),🎬 Netflix"
   - "OR,((AND,((DOMAIN-REGEX,.),(OR,((RULE-SET,cv_route_netflix-domain-backup),(RULE-SET,cv_route_netflix-domain))))),(AND,((NOT,((DOMAIN-REGEX,.))),(OR,((RULE-SET,cv_route_netflix-ip-backup,no-resolve),(RULE-SET,cv_route_netflix-ip,no-resolve)))))),REJECT"
   - "AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),REJECT"
-  - "AND,((OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))))))))))),(OR,((DOMAIN-SUFFIX,localhost),(DOMAIN-SUFFIX,local),(DOMAIN-SUFFIX,lan),(DOMAIN-SUFFIX,home.arpa),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_webrtc-lan,no-resolve)))))),DIRECT"
-  - "OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve)))))))))))),🌐 国外网站"
-  - "OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve)))))))))))),REJECT"
+  - "AND,((OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))),(AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve))))))))))))),(OR,((DOMAIN-SUFFIX,localhost),(DOMAIN-SUFFIX,local),(DOMAIN-SUFFIX,lan),(DOMAIN-SUFFIX,home.arpa),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_webrtc-lan,no-resolve)))))),DIRECT"
+  - "OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))),(AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve)))))))))))),🌐 国外网站"
+  - "OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))),(AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve)))))))))))),REJECT"
   - "AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve)))),DIRECT"
+  - "AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve)))),DIRECT"
   - "DOMAIN,localhost,DIRECT"
   - "DOMAIN-SUFFIX,local,DIRECT"
   - "DOMAIN-SUFFIX,lan,DIRECT"

@@ -19,7 +19,7 @@
 
 **手动指定的直连、代理和广告策略优先于公共规则和本地快照。** 例如把 `video.example.com` 写入 `proxy`，即使国内白名单包含 `+.example.com`，也会让这个子域名走代理，其他子域名仍按原规则匹配。精简版将 `proxy` 交给「海外保护」，公开完整版交给「国外网站」。`exclude-ads` 只跳过公共广告拦截，后续仍按正常规则分流。
 
-**国内 WebRTC** 的通话域名统一维护在 [`webrtc-cn`](clash/custom.yaml)。iPhone 另用 [`dingrtc-cn-ip`](clash/priority/dingrtc-cn-ip.txt) 识别无域名的指定 UDP 媒体连接。两类目标仅跳过额外的协议识别，仍保留常用 STUN/TURN 端口、主机名和广告检查。iPhone 无法区分访问相同目标的应用，浏览器命中例外也可能直连。详见[匹配顺序和限制](clash/README.md#国内-webrtc)。
+**国内 WebRTC** 的通话域名统一维护在 [`webrtc-cn`](clash/custom.yaml)。iPhone 另外按[钉钉](clash/priority/dingrtc-cn-ip.txt)和[腾讯会议](clash/priority/wemeet-cn-ip.txt)各自的大陆媒体网段和 UDP 端口识别无域名连接。通话例外只跳过额外的协议识别，仍保留常用 STUN/TURN 端口、主机名和广告检查。iPhone 无法区分访问相同目标的应用，浏览器命中例外也可能直连。详见[匹配顺序和限制](clash/README.md#国内-webrtc)。
 
 提交到 `main` 后，[同步工作流](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml) 会从同一份清单生成 Clash 的[优先清单](clash/priority/)和 MRS，以及小火箭的[主配置](shadowrocket/shadowrocket.conf)和[配套规则集](shadowrocket/rules/)。校验通过后一起发布。两端使用同一批国内外域名、局域网规则和国内 IP 网段。小火箭保留原有的节点选择方式。
 
@@ -127,7 +127,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/shadowrocket/shadowro
 | 规则 | 数量 | 上游 |
 | --- | ---: | --- |
 | [Clash 域名和 IP 规则](clash/mrs/) | 23 | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo) 的 GeoSite 和 GeoIP 数据 |
-| [Clash 优先清单](clash/priority/) | 23 | 由 [custom.yaml](clash/custom.yaml) 生成。iPhone 媒体网段单独使用，不扩展通用直连范围 |
+| [Clash 优先清单](clash/priority/) | 24 | 由 [custom.yaml](clash/custom.yaml) 生成。iPhone 媒体网段单独使用，不扩展通用直连范围 |
 | [小火箭直连和代理域名集](shadowrocket/domains/) | 2 | 从同次合并后的 `geosite/cn.mrs` 和 `geosite/geolocation-!cn.mrs` 转换。精确域名保持原样，`+.example.org` 转为 `.example.org`，覆盖主域名和各级子域名 |
 | [小火箭服务、广告、局域网和国内网段](shadowrocket/rules/) | 15 | 通话域名来自 `webrtc-cn`，其余来自本批 MRS 和 Clash 方案的内置服务快照。国内 IP 使用 `geoip/cn.mrs`，局域网使用 `geosite/private.mrs` 和 `geoip/private.mrs` |
 | [小火箭奈飞规则](shadowrocket/netflix/netflix.list) | 1 | [同步脚本](shadowrocket/netflix/sync.py) 合并 MetaCubeX 的 Netflix 域名、IPv4、IPv6 网段和补充域名 |

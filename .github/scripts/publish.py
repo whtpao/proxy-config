@@ -57,7 +57,7 @@ def check_config(name, data, paths):
 
 
 def expected_ios_body(standard):
-    """Permit only the checked-in iPhone RTC block and its one extra provider."""
+    """Permit only the checked-in iPhone RTC block and its two scoped media providers."""
     if b"\n  cv_route_priority-webrtc-cn:" not in standard:
         return standard
 
@@ -72,7 +72,8 @@ def expected_ios_body(standard):
     ip = re.search(rb"^  cv_route_priority-direct-ip:\n(?:    [^\n]+\n)+", standard, re.M)
     if not ip or standard.count(original) != 1 or standard.count(b"\n\nrules:\n") != 1:
         raise ValueError("Missing WebRTC block in standard scheme")
-    media = ip.group().replace(b"direct-ip", b"dingrtc-cn-ip")
+    media = b"".join(ip.group().replace(b"direct-ip", key)
+                     for key in (b"dingrtc-cn-ip", b"wemeet-cn-ip"))
     return standard.replace(original, guards("ios")).replace(b"\n\nrules:\n", b"\n" + media + b"\nrules:\n")
 
 

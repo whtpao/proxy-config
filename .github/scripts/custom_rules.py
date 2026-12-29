@@ -21,7 +21,8 @@ TARGETS = {
 }
 
 # These categories have no dedicated upstream MRS target.
-PRIORITY_ONLY = ("exclude-ads", "webrtc-cn", "dingrtc-cn-ip")
+MEDIA_IP = ("dingrtc-cn-ip", "wemeet-cn-ip")
+PRIORITY_ONLY = ("exclude-ads", "webrtc-cn", *MEDIA_IP)
 
 
 def normalize(key, item):

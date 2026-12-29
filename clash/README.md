@@ -143,7 +143,7 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 | [ads.yaml](rules/ads.yaml) | 广告域名拦截，保留 Instagram Graph API | Netflix 之后 |
 | [webrtc-cn.yaml](rules/webrtc-cn.yaml) | 常用 STUN/TURN 保护和国内通话应用直连 | 前三条在广告后、局域网前，最后一条在专属服务和其余订阅规则后、通用直连前 |
 | [webrtc-stun.yaml](rules/webrtc-stun.yaml) | Project Clash Mac 增强版，额外识别明文 UDP STUN | 与通用版放置顺序相同 |
-| [webrtc-ios.yaml](rules/webrtc-ios.yaml) | Project Clash iPhone 版，启用增强保护和通话目标例外 | 三个 WebRTC 片段只选一个。前四条在广告后、局域网前，最后一条在专属服务和其余订阅规则后、通用直连前 |
+| [webrtc-ios.yaml](rules/webrtc-ios.yaml) | Project Clash iPhone 版，启用增强保护和通话目标例外 | 三个 WebRTC 片段只选一个。前五条在广告后、局域网前，最后一条在专属服务和其余订阅规则后、通用直连前 |
 | [local.yaml](rules/local.yaml) | 本机、局域网、私有域名和 IP 直连 | 广告拦截之后 |
 | [ai.yaml](rules/ai.yaml) | 指定国内 AI 直连，其余命中 AI 组的服务走代理 | 局域网之后、Google 之前 |
 | [youtube.yaml](rules/youtube.yaml) | YouTube 和视频资源 | Google 之前 |
@@ -175,7 +175,8 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 | --- | --- |
 | `direct`、`ads`、`proxy` | 国内域名 `cn`、广告 `category-ads-all`、通用海外 `geolocation-!cn` |
 | `webrtc-cn` | [国内通话域名](priority/webrtc-cn.txt)，独立匹配，不并入公共 MRS |
-| `dingrtc-cn-ip` | [中国大陆 RTC 媒体网段](priority/dingrtc-cn-ip.txt)，仅用于 iPhone 的无域名 UDP 媒体规则，不合并到国内 IP 或通用直连 |
+| `dingrtc-cn-ip` | [钉钉使用的阿里云 RTC 中国大陆音视频网段](priority/dingrtc-cn-ip.txt)，仅用于 iPhone 的无域名 UDP 媒体规则 |
+| `wemeet-cn-ip` | [腾讯会议中国大陆音视频网段](priority/wemeet-cn-ip.txt)，仅用于 iPhone 的无域名 UDP 媒体规则 |
 | `exclude-ads` | 公共广告例外，跳过广告判断后继续分流 |
 | `github`、`netflix`、`apple`、`microsoft` | 各自同名域名集 |
 | `ai` | 海外 AI 域名 `category-ai-!cn` |
@@ -211,18 +212,26 @@ github:
 **iPhone 如何决定通话出口**
 
 1. 常用端口 `3478–3481`、`5349`、`19302–19309` 以及 STUN/TURN 主机名继续按原规则保护。命中通话域名也不会跳过这些检查。
-2. 对其他可识别的 UDP STUN，只有两类目标跳过新增的协议检查。[微信、钉钉和腾讯会议域名](priority/webrtc-cn.txt) 仍按原有广告、专属服务及通话直连规则处理。没有域名的连接必须同时命中[阿里云 RTC 中国大陆音视频集群](priority/dingrtc-cn-ip.txt)和 UDP 端口 `80`、`443` 或 `10000–50000`，其中上一步的常用端口依然受保护。带域名的请求不会因解析到这些网段而得到 IP 例外。
+2. 对其他能识别的 UDP STUN，[微信、钉钉和腾讯会议域名](priority/webrtc-cn.txt)跳过新增的协议检查，仍按广告、专属服务及通话直连规则处理。只有没有域名时，才匹配下面两条媒体直连规则。地址和端口须同时匹配同一条规则。
+   - [钉钉使用的阿里云 RTC 大陆网段](priority/dingrtc-cn-ip.txt)仅匹配 UDP `80`、`443`、`10000–50000`，其中 `19302–19309` 仍由第 1 步保护。
+   - [腾讯会议大陆网段](priority/wemeet-cn-ip.txt)仅匹配 UDP `443`、`8000–8008`。例如同一地址的 UDP STUN 在 `8008` 可直连，在 `8009` 仍受保护。
 3. 其余命中的非本地 STUN 走代理，紧随其后的同条件拒绝规则防止不支持 UDP 的节点跳到后续直连。普通 UDP 继续按原有规则分流。
 
 **隐私边界**  [iPhone 无法按进程区分应用](https://clash.md/zh/guide/config/inbound)。浏览器与原生应用访问同一例外目标时也可能直连，向对端暴露真实出口 IP。未知的通话服务器仍可能走代理。Mac 增强版使用可识别的原生通话进程，不继承 iPhone 的目标例外。
 
 在 [custom.yaml](custom.yaml) 已有的 `webrtc-cn` 列表中维护微信、钉钉、腾讯会议的专用域名。提交后会生成 [Clash 域名清单](priority/webrtc-cn.txt) 与 [Shadowrocket 规则集](../shadowrocket/rules/webrtc-cn.list)。两个文件都由工作流生成。最后一条删除后保留 `webrtc-cn: []`。删除只会取消这条优先匹配，域名仍可能命中国内公共规则。
 
-同一文件的 `dingrtc-cn-ip` 仅填写经[阿里云官方清单](https://help.aliyun.com/zh/document_detail/2873220.html)核对的中国大陆音视频集群 CIDR。工作流会生成独立的 [Clash IP 清单](priority/dingrtc-cn-ip.txt)。不要把它并入 `direct-ip`，小火箭与 Mac 沿用各自现有分流。
+**媒体网段的维护**  在同一文件中分别维护两份 IP 清单。工作流只从 `custom.yaml` 生成清单，不自动抓取厂商数据。更新时重新核对用途、地域和端口，移除已经停用的网段。不要将这两份清单并入 `direct-ip`。Mac 和小火箭沿用各自的分流规则。
+
+- **钉钉**的 `dingrtc-cn-ip` 只收录[阿里云官方清单](https://help.aliyun.com/zh/document_detail/2873220.html)中的中国大陆音视频集群。
+- **腾讯会议**的 `wemeet-cn-ip` 按[官方防火墙指引](https://meeting.tencent.com/support/topic/1929/)核对。[企业版数据](https://cdn.meeting.tencent.com/upload/firewall/domain_ip.json)只取标明大陆城市的音视频媒体服务，排除海外和白板专用网段。[个人用户清单](https://cdn.meeting.tencent.com/upload/firewall/media_all_ip.txt)覆盖全球且经常变化，只取仓库国内 IP 库、[中国运营商路由表](https://github.com/gaoyifan/china-operator-ip/blob/ip-lists/china.txt)和 [chnroutes2](https://github.com/misakaio/chnroutes2/blob/master/chnroutes.txt)均完整覆盖的网段。2026-12-29 核对时，企业 85 段、个人 153 段，重合 70 段，合计 168 段。官方明确列出的是企业媒体端口，本配置对个人地址也只按这个较窄的 UDP 范围放行。
+- **个人微信**尚未找到可核实的大陆音视频专用网段。继续使用通话域名，不将[公开规则中的单个地址](https://github.com/ACL4SSR/ACL4SSR/blob/master/Clash/Ruleset/Wechat.list)、整个腾讯网络、企业微信或通用音视频 SDK 地址加入例外。
+
+**配置与检查**
 
 - **添加域名**时，`+.dingtalk.com` 已经覆盖 `mcs.dingtalk.com` 及其下级域名。共享云服务只添加核实过的业务主机，避免把整个 `qq.com`、`tencent.com`、`aliyuncs.com` 或 `myqcloud.com` 纳入本类。此处不填 IP、进程名或端口。
 - **公开 Clash 方案**在自定义强制策略、Netflix 和广告检查后识别常用 STUN/TURN。可识别的微信、钉钉和腾讯会议原生进程以及本地网络可直连。其余命中交给「国外网站」，节点不支持 UDP 时拒绝。普通通话域名在专属服务和保留的订阅规则之后、通用国内直连之前匹配。关闭 `ENABLE_CUSTOM_RULES` 会同时关闭本段通话规则。
-- **精简版**在 Mac 和 iPhone 上均默认启用 `WEBRTC_STUN_GUARD`，支持的 Project Clash 宿主才会生成协议规则。iPhone 仅对前述两类目标豁免新增检查，`WEBRTC_STRICT_UDP` 默认关闭。将前者设成 `false` 可关闭增强识别，常用端口和主机名保护仍保留。首次加载失败且无缓存时，iPhone 精简版为两份通话清单提供[内置快照](https://github.com/ProjectClash/Clash/blob/main/rules/provider/provider.go#L151-L180)。远程内容或有效缓存加载后替换快照。
+- **精简版**在 Mac 和 iPhone 上均默认启用 `WEBRTC_STUN_GUARD`，支持的 Project Clash 宿主才会生成协议规则。iPhone 仅对前述两类目标豁免新增检查，`WEBRTC_STRICT_UDP` 默认关闭。将前者设成 `false` 可关闭增强识别，常用端口和主机名保护仍保留。首次加载失败且无缓存时，iPhone 精简版为三份通话清单提供[内置快照](https://github.com/ProjectClash/Clash/blob/main/rules/provider/provider.go#L151-L180)。远程内容或有效缓存加载后替换快照。
 - **小火箭**使用端口和常用主机名通配符识别 STUN/TURN，不依赖进程名。首次更新并使用主配置后，可单独刷新 `webrtc-cn.list`。两个客户端都应选支持 UDP 的代理节点。
 - **检查连接**时，`quic.conn.wemeet.qq.com:8080` 等业务地址应直连。浏览器连接 `stun.example.org:443` 或非本地目标的 3478–3481、5349、19302–19309 端口时应走代理。Clash 也识别以点或连字符分隔的 STUN/TURN 标签，包括常见数字后缀。增强版可用同一非标准端口分别检查 STUN 和普通 UDP，只有识别出的 STUN 会触发新增条件。保护只覆盖客户端接管并成功识别的流量，无法覆盖所有加密中继、其他点对点媒体或绕过隧道的连接。
 
@@ -246,7 +255,7 @@ github:
 ### 更新与验证
 
 1. 提交到 `main` 后[查看同步结果](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml)。工作流从上游原始数据重新合并、去重并校验，失败时保留仓库上一版。请勿直接修改 `mrs/` 或 `priority/` 中的生成文件。
-2. Mac 精简版加载 12 份文本清单，iPhone 精简版加载 13 份。公开通用版与 Mac 增强版默认加载 21 份，iPhone 版加载 22 份。各版本另有 23 个 MRS。空分类的清单只含注释。首次升级要重载脚本或方案，随后更新已有清单无需重导脚本。
+2. Mac 精简版加载 12 份文本清单，iPhone 精简版加载 14 份。公开通用版与 Mac 增强版默认加载 21 份，iPhone 版加载 23 份。各版本另有 23 个 MRS。空分类的清单只含注释。首次升级要重载脚本或方案，随后更新已有清单无需重导脚本。
 3. 等待每 12 小时一次的检查，或手动刷新全部规则集。将域名从某分类移至另一分类时，需一起刷新旧、新清单及相关 MRS。GitHub Raw 可能短暂缓存旧版。建立新连接并检查匹配的 `cv_route_priority-` 规则，例如精简版的 `proxy` 对应 `cv_route_priority-overseas`。
 4. 优先匹配需要对应清单已经加载。下载失败时可沿用有效缓存。首次下载失败且无缓存时，尚未加载的自定义项无法覆盖原规则，流量可能按本地白名单直连。此时请先检查规则集加载状态。
 

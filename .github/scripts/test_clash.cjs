@@ -10,10 +10,11 @@ const iphone = read("override-ios.js");
 const settings = { ...JSON.parse(read("settings.json")), WEBRTC_STUN_GUARD: false, WEBRTC_IOS_CALLS: false };
 const iosFlags = { WEBRTC_STUN_GUARD: true, WEBRTC_IOS_CALLS: true };
 const mediaKey = "cv_route_priority-dingrtc-cn-ip";
+const meetingKey = "cv_route_priority-wemeet-cn-ip";
 const callKey = "cv_route_priority-webrtc-cn";
 const iosSnippet = read("rules/webrtc-ios.yaml");
 const iosRules = iosSnippet.split("\n").filter(s => s.startsWith("  - ")).map(s => s.slice(4));
-assert.equal(iosRules.length, 5);
+assert.equal(iosRules.length, 6);
 const template = read("template.js");
 const group = (name, ...proxies) => ({ name, type: "select", proxies });
 const sample = {
@@ -91,27 +92,33 @@ for (const ads of bool) for (const custom of bool) for (const ipv6 of [true, fal
   const mobile = run(template, sample, { ...flags, ...iosFlags, ...hosts[count % 2] });
   if (custom) {
     const providers = mobile["rule-providers"];
-    assert.equal(providers[mediaKey].behavior, "ipcidr");
-    assert.equal(providers[mediaKey].format, "text");
-    assert(providers[mediaKey].url.endsWith("/clash/priority/dingrtc-cn-ip.txt"));
-    assert(iosSnippet.includes(providers[mediaKey].url) && iosSnippet.includes(providers[callKey].url));
+    assert(iosSnippet.includes(providers[callKey].url));
     assert(!mobile.rules.some(r => r.includes("PROCESS-NAME,")));
     const i = mobile.rules.findIndex(r => r.includes("PROTOCOL,STUN"));
-    const [lan, proxy, reject, media] = mobile.rules.slice(i, i + 4);
-    assert.deepEqual(mobile.rules.slice(i, i + 4), iosRules.slice(0, 4));
+    const [lan, proxy, reject, ding, meeting] = mobile.rules.slice(i, i + 5);
+    assert.deepEqual(mobile.rules.slice(i, i + 5), iosRules.slice(0, 5));
     assert(lan.endsWith(",DIRECT") && lan.includes("cv_route_webrtc-lan,no-resolve"));
     assert(proxy.endsWith(",🌐 国外网站"));
     assert.equal(reject, proxy.replace(/,[^,]+$/, ",REJECT"));
-    const test = media.slice(0, -",DIRECT".length);
-    assert.equal(test, "AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000)," +
-      "(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET," + mediaKey + ",no-resolve))))");
-    const extra = ",(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET," + callKey + "),(" + test + ")))))))";
+    const criteria = [];
+    for (const [rule, key, ports] of [[ding, mediaKey, "80/443/10000-50000"], [meeting, meetingKey, "443/8000-8008"]]) {
+      const provider = providers[key];
+      assert.equal(provider.behavior, "ipcidr");
+      assert.equal(provider.format, "text");
+      assert(provider.url.endsWith("/clash/priority/" + key.slice("cv_route_priority-".length) + ".txt"));
+      assert(iosSnippet.includes(provider.url));
+      const test = "AND,((NETWORK,udp),(DST-PORT," + ports + ")," +
+        "(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET," + key + ",no-resolve))))";
+      assert.equal(rule, test + ",DIRECT");
+      criteria.push(test);
+      delete providers[key];
+    }
+    const extra = ",(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET," + callKey + "),(" + criteria.join("),(") + ")))))))";
     assert.equal(proxy.replace(extra, ""), out.rules[i + 1]);
     assert.equal(mobile.rules.filter(r => r.includes(extra)).length, 3);
-    assert(i + 3 < mobile.rules.indexOf(iosRules[4]));
-    // Normalizing only the four RTC rules and the new provider must restore the compatible profile.
-    mobile.rules.splice(i, 4, ...out.rules.slice(i, i + 3));
-    delete providers[mediaKey];
+    assert(i + 4 < mobile.rules.indexOf(iosRules[5]));
+    // Apart from these five RTC rules and two media providers, all profile fields must match.
+    mobile.rules.splice(i, 5, ...out.rules.slice(i, i + 3));
   }
   assert.deepEqual(mobile, out);
   const groups = out["proxy-groups"];
@@ -186,11 +193,13 @@ const collision = run(template, {
   ...sample,
   "rule-providers": {
     [callKey]: { type: "inline", behavior: "domain", payload: ["unrelated.example"] },
-    [mediaKey]: { type: "inline", behavior: "ipcidr", payload: ["192.0.2.0/24"] }
+    [mediaKey]: { type: "inline", behavior: "ipcidr", payload: ["192.0.2.0/24"] },
+    [meetingKey]: { type: "inline", behavior: "ipcidr", payload: ["198.51.100.0/24"] }
   },
-  rules: ["RULE-SET," + callKey + ",Media", "RULE-SET," + mediaKey + ",Media,no-resolve"]
+  rules: ["RULE-SET," + callKey + ",Media", "RULE-SET," + mediaKey + ",Media,no-resolve",
+    "RULE-SET," + meetingKey + ",Media,no-resolve"]
 }, { ...settings, ...iosFlags, ...hosts[0], ENABLE_CUSTOM_RULES: true, KEEP_SUBSCRIPTION_RULES: true });
-for (const key of [callKey, mediaKey]) {
+for (const key of [callKey, mediaKey, meetingKey]) {
   const resolved = key + "_2";
   assert.equal(collision["rule-providers"][key].type, "inline");
   assert.equal(collision["rule-providers"][resolved].type, "http");

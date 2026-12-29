@@ -1,5 +1,5 @@
 # Project Clash iPhone 版，需支持 PROTOCOL,STUN。不要叠加其他 WebRTC 片段。
-# 前四条放在广告拦截后、私有地址集前。最后一条放在专属服务后、通用直连前。
+# 前五条放在广告拦截后、私有地址集前。最后一条放在专属服务后、通用直连前。
 # 请将 🌐 国外网站 换成不含直连的代理组。保留紧随其后的 REJECT。
 rule-providers:
   cv_route_priority-webrtc-cn:
@@ -16,6 +16,13 @@ rule-providers:
     interval: 43200
     url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/dingrtc-cn-ip.txt
     path: ./ruleset/cv-universal/priority-dingrtc-cn-ip.txt
+  cv_route_priority-wemeet-cn-ip:
+    type: http
+    behavior: ipcidr
+    format: text
+    interval: 43200
+    url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/wemeet-cn-ip.txt
+    path: ./ruleset/cv-universal/priority-wemeet-cn-ip.txt
   cv_route_webrtc-lan:
     type: inline
     behavior: ipcidr
@@ -33,9 +40,10 @@ rule-providers:
       - "ff00::/8"
 
 rules:
-  - AND,((OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))))))))))),(OR,((DOMAIN-SUFFIX,localhost),(DOMAIN-SUFFIX,local),(DOMAIN-SUFFIX,lan),(DOMAIN-SUFFIX,home.arpa),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_webrtc-lan,no-resolve)))))),DIRECT
-  - OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve)))))))))))),🌐 国外网站
-  - OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve)))))))))))),REJECT
+  - AND,((OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))),(AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve))))))))))))),(OR,((DOMAIN-SUFFIX,localhost),(DOMAIN-SUFFIX,local),(DOMAIN-SUFFIX,lan),(DOMAIN-SUFFIX,home.arpa),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_webrtc-lan,no-resolve)))))),DIRECT
+  - OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))),(AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve)))))))))))),🌐 国外网站
+  - OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(AND,((PROTOCOL,STUN),(NOT,((OR,((RULE-SET,cv_route_priority-webrtc-cn),(AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve))))),(AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve)))))))))))),REJECT
   - AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-dingrtc-cn-ip,no-resolve)))),DIRECT
+  - AND,((NETWORK,udp),(DST-PORT,443/8000-8008),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-wemeet-cn-ip,no-resolve)))),DIRECT
   # 这条放在广告、局域网和专属代理之后，通用直连之前。
   - RULE-SET,cv_route_priority-webrtc-cn,DIRECT

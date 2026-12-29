@@ -98,14 +98,15 @@ for (const [key, p] of Object.entries(sets)) emitProvider(output, key, p);
 function writeScheme(name, variant) {
   const source = variant === "standard" ? config : routing(variant).config;
   const lines = output.slice();
-  const mediaKey = "cv_route_priority-dingrtc-cn-ip";
   const providers = source["rule-providers"];
   const shared = { ...providers };
-  // The iPhone variant adds exactly one scoped IP provider and no groups or service tables.
+  // Only the iPhone media providers can differ. Groups and service tables stay the same.
   if (variant === "ios" && settings.ENABLE_CUSTOM_RULES) {
-    assert.equal(providers[mediaKey].behavior, "ipcidr");
-    emitProvider(lines, mediaKey, providers[mediaKey]);
-    delete shared[mediaKey];
+    for (const key of ["cv_route_priority-dingrtc-cn-ip", "cv_route_priority-wemeet-cn-ip"]) {
+      assert.equal(providers[key].behavior, "ipcidr");
+      emitProvider(lines, key, providers[key]);
+      delete shared[key];
+    }
   }
   assert.deepEqual(JSON.parse(JSON.stringify(shared)), JSON.parse(JSON.stringify(sets)));
   for (const field of ["proxy-groups", "sub-rules"]) {

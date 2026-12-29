@@ -1178,12 +1178,15 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
       (typeof __clashScriptConfig === "string" && typeof __clashScriptProfileName === "string");
     const inspectSTUN = WEBRTC_STUN_GUARD && projectClash;
     const ios = WEBRTC_IOS_CALLS && inspectSTUN;
-    let dingMedia;
+    const media = [];
     if (ios) {
       callDomains = customSet("webrtc-cn");
       // IP 类型的 customSet 已要求无域名，并使用 no-resolve。限制到媒体端口和 UDP。
-      dingMedia = "AND,((NETWORK,udp),(DST-PORT,80/443/10000-50000),(" + customSet("dingrtc-cn-ip") + "))";
-      const exceptions = anyOf([callDomains, dingMedia]);
+      // 每份网段清单独立绑定自己的端口，禁止将两个应用的网段和端口交叉放行。
+      for (const [key, ports] of [["dingrtc-cn-ip", "80/443/10000-50000"], ["wemeet-cn-ip", "443/8000-8008"]]) {
+        media.push("AND,((NETWORK,udp),(DST-PORT," + ports + "),(" + customSet(key) + "))");
+      }
+      const exceptions = anyOf([callDomains, ...media]);
       rtcTests.push("AND,((PROTOCOL,STUN),(NOT,(" + exceptions + ")))");
     } else if (inspectSTUN) {
       rtcTests.push("PROTOCOL,STUN");
@@ -1206,7 +1209,7 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
     rules.push("AND,(" + rtc + "," + bypass + "),DIRECT");
     const test = rtc.slice(1, -1);
     rules.push(test + "," + routes.foreign, test + ",REJECT");
-    if (ios) rules.push(dingMedia + ",DIRECT");
+    for (const condition of media) rules.push(condition + ",DIRECT");
 
     rules.push("DOMAIN,localhost,DIRECT", "DOMAIN-SUFFIX,local,DIRECT", "DOMAIN-SUFFIX,lan,DIRECT");
     rules.push("RULE-SET," + remoteSet("private-domain", "private", false) + ",DIRECT");
