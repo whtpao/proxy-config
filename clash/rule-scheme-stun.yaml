@@ -128,6 +128,16 @@ proxy-groups:
     exclude-filter: "(?i:剩余流量|剩餘流量|距离下次重置|距離下次重置|套餐到期|订阅到期|訂閱到期|到期时间|到期時間|流量重置|导航页|導航頁|官网地址|官網地址|(?:全红|全紅|全部超时|全部超時).{0,6}(?:更新|刷新)(?:订阅|訂閱)|Traffic Remaining|Expire Date)"
     exclude-type: Direct|Pass|PassRule|Compatible|Dns|Reject|RejectDrop
     empty-fallback: REJECT
+  - name: "🇨🇳 国内广告"
+    type: select
+    proxies: ["REJECT","DIRECT","🚀 节点选择"]
+    default-selected: REJECT
+    empty-fallback: REJECT
+  - name: "🌐 海外广告"
+    type: select
+    proxies: ["REJECT","🚀 节点选择"]
+    default-selected: REJECT
+    empty-fallback: REJECT
 
 rule-providers:
   cv_route_netflix-domain-backup:
@@ -306,6 +316,30 @@ rule-providers:
     format: text
     url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/ads.txt"
     path: "./ruleset/cv-universal/priority-ads.txt"
+    interval: 43200
+    proxy: "🚀 节点选择"
+  cv_route_cn-domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/cn.mrs"
+    path: "./ruleset/cv-universal/cn-domain.mrs"
+    interval: 43200
+    proxy: "🚀 节点选择"
+  cv_route_foreign:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/geolocation-!cn.mrs"
+    path: "./ruleset/cv-universal/foreign.mrs"
+    interval: 43200
+    proxy: "🚀 节点选择"
+  cv_route_google:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/google.mrs"
+    path: "./ruleset/cv-universal/google.mrs"
     interval: 43200
     proxy: "🚀 节点选择"
   cv_route_priority-netflix:
@@ -2011,14 +2045,6 @@ rule-providers:
       - "www.recaptcha-cn.net"
       - "www.recaptcha.net"
       - "yt3.googleusercontent.com"
-  cv_route_google:
-    type: http
-    behavior: domain
-    format: mrs
-    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/google.mrs"
-    path: "./ruleset/cv-universal/google.mrs"
-    interval: 43200
-    proxy: "🚀 节点选择"
   cv_route_github-backup:
     type: inline
     behavior: domain
@@ -3013,22 +3039,6 @@ rule-providers:
     path: "./ruleset/cv-universal/category-games@cn.mrs"
     interval: 43200
     proxy: "🚀 节点选择"
-  cv_route_cn-domain:
-    type: http
-    behavior: domain
-    format: mrs
-    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/cn.mrs"
-    path: "./ruleset/cv-universal/cn-domain.mrs"
-    interval: 43200
-    proxy: "🚀 节点选择"
-  cv_route_foreign:
-    type: http
-    behavior: domain
-    format: mrs
-    url: "https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/geolocation-!cn.mrs"
-    path: "./ruleset/cv-universal/foreign.mrs"
-    interval: 43200
-    proxy: "🚀 节点选择"
   cv_route_cn-ip:
     type: http
     behavior: ipcidr
@@ -3039,6 +3049,9 @@ rule-providers:
     proxy: "🚀 节点选择"
 
 rules:
+  - "AND,((RULE-SET,cv_route_priority-ads),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),🇨🇳 国内广告"
+  - "AND,((RULE-SET,cv_route_priority-ads),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),REJECT"
+  - "RULE-SET,cv_route_priority-ads,🌐 海外广告"
   - "RULE-SET,cv_route_priority-ads,REJECT"
   - "RULE-SET,cv_route_priority-netflix,🎬 Netflix"
   - "RULE-SET,cv_route_priority-netflix,REJECT"
@@ -3074,6 +3087,9 @@ rules:
   - "AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_priority-direct-ip,no-resolve)),DIRECT"
   - "OR,((AND,((DOMAIN-REGEX,.),(OR,((RULE-SET,cv_route_netflix-domain-backup),(RULE-SET,cv_route_netflix-domain))))),(AND,((NOT,((DOMAIN-REGEX,.))),(OR,((RULE-SET,cv_route_netflix-ip-backup,no-resolve),(RULE-SET,cv_route_netflix-ip,no-resolve)))))),🎬 Netflix"
   - "OR,((AND,((DOMAIN-REGEX,.),(OR,((RULE-SET,cv_route_netflix-domain-backup),(RULE-SET,cv_route_netflix-domain))))),(AND,((NOT,((DOMAIN-REGEX,.))),(OR,((RULE-SET,cv_route_netflix-ip-backup,no-resolve),(RULE-SET,cv_route_netflix-ip,no-resolve)))))),REJECT"
+  - "AND,((AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com))))),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),🇨🇳 国内广告"
+  - "AND,((AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com))))),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),REJECT"
+  - "AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),🌐 海外广告"
   - "AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),REJECT"
   - "AND,((OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(PROTOCOL,STUN))),(OR,((OR,((DOMAIN-SUFFIX,localhost),(DOMAIN-SUFFIX,local),(DOMAIN-SUFFIX,lan),(DOMAIN-SUFFIX,home.arpa),(AND,((NOT,((DOMAIN-REGEX,.))),(RULE-SET,cv_route_webrtc-lan,no-resolve))))),(OR,((PROCESS-NAME,WeChat),(PROCESS-NAME,WeChatHelper),(PROCESS-NAME,DingTalk),(PROCESS-NAME,DingMeeting),(PROCESS-NAME,DingMeetingBuddy),(PROCESS-NAME,TencentMeeting),(PROCESS-NAME,WemeetLauncher)))))),DIRECT"
   - "OR,((DST-PORT,3478-3481/5349/19302-19309),(DOMAIN-REGEX,(?i)(^|[.-])(stun|turn)s?[0-9]*([.-]|$)),(PROTOCOL,STUN)),🌐 国外网站"

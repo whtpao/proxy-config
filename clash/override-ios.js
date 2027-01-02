@@ -1135,7 +1135,18 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
     // 不支持 UDP 时不能回落到后面的直连规则。
     if (policy !== "DIRECT" && policy !== "REJECT") rules.push(test + ",REJECT");
   }
-  if (ENABLE_AD_BLOCK) prefer("ads", "REJECT");
+  // 只对已经命中的广告做地域判断。复用后续分流的域名集，兼容订阅中的同名规则集。
+  function routeAd(test) {
+    const cn = remoteSet("cn-domain", "cn", false);
+    const foreign = remoteSet("foreign", "geolocation-!cn", false);
+    const google = remoteSet("google", "google", false);
+    const domestic = "AND,((" + test + "),(RULE-SET," + cn + ")," +
+      "(NOT,((RULE-SET," + foreign + "))),(NOT,((RULE-SET," + google + "))))";
+    // 先处理明确的国内广告。两组各自兜底，代理不支持 UDP 时不能掉入直连规则。
+    rules.push(domestic + "," + routes.adsCN, domestic + ",REJECT",
+      test + "," + routes.adsGlobal, test + ",REJECT");
+  }
+  if (ENABLE_AD_BLOCK) routeAd(customSet("ads"));
   prefer("netflix", netflix);
   prefer("github", routes.github);
   for (const { key } of SERVICES) if (key !== "github") prefer(key, routes[key]);
@@ -1161,7 +1172,7 @@ function makeRules(src, guarded, mayPass, target, downloadProxy, netflix, servic
   if (ENABLE_AD_BLOCK) {
     const ads = remoteSet("ads", "category-ads-all", false);
     // 上游也收录了 Instagram 的 Graph API，保留给 Instagram 分组。
-    rules.push("AND,((RULE-SET," + ads + "),(NOT,((" + customSet("exclude-ads") + "))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),REJECT");
+    routeAd("AND,((RULE-SET," + ads + "),(NOT,((" + customSet("exclude-ads") + "))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com))))");
   }
 
   // iPhone 版的协议例外与后面的直连规则引用同一份清单，避免重复注册规则集。
@@ -1380,6 +1391,15 @@ function main(input, profileName) {
 
   // 不把依赖服务组的选项接回总入口，包括间接引用和节点的 dialer-proxy。
   const protectedNames = [mainGroup.name, ...names(followers)];
+  if (ENABLE_AD_BLOCK) {
+    // 广告组只提供固定动作和主组，不继承订阅的同名组、动态过滤或测速结果。
+    routes.adsCN = freeName("🇨🇳 国内广告", used);
+    routes.adsGlobal = freeName("🌐 海外广告", used);
+    const reject = { [DEFAULT]: "REJECT", [EMPTY]: "REJECT" };
+    groups.push(select(routes.adsCN, ["REJECT", "DIRECT", mainGroup.name], reject),
+      select(routes.adsGlobal, ["REJECT", mainGroup.name], reject));
+    protectedNames.push(routes.adsCN, routes.adsGlobal);
+  }
   const baseChoices = independentChainNames(ordinaryNodes, originalGroups, protectedNames);
   const independent = new Set(baseChoices);
   const unsafeNodes = ordinaryNodes.filter(p => !independent.has(p.name));
