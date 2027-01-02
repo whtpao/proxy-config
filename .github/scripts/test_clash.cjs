@@ -62,6 +62,19 @@ for (const host of [{}, { __clashScriptConfig: "{}" }, { __hakoScriptProfileName
 }
 const nativeApps = ["WeChat", "WeChatHelper", "DingTalk", "DingMeeting", "DingMeetingBuddy",
   "TencentMeeting", "WemeetLauncher"];
+const domesticAds = "🇨🇳 国内广告", globalAds = "🌐 海外广告";
+const isAdGroup = g => [domesticAds, globalAds].includes(g.name);
+function checkAdGroups(groups, main, enabled) {
+  const ads = groups.filter(isAdGroup);
+  assert.equal(ads.length, enabled ? 2 : 0);
+  for (const g of ads) {
+    assert.equal(g.type, "select");
+    assert.equal(g["empty-fallback"], "REJECT");
+    assert.equal(g["default-selected"], "REJECT");
+    assert.deepEqual(g.proxies, g.name === domesticAds ? ["REJECT", "DIRECT", main] : ["REJECT", main]);
+    assert(!g.use && !g["include-all"] && !g["exclude-type"]);
+  }
+}
 const bool = [true, false];
 let count = 0;
 for (const keepRules of bool) for (const keepGroups of bool) for (const follow of bool)
@@ -129,7 +142,11 @@ for (const ads of bool) for (const custom of bool) for (const ipv6 of [true, fal
   assert.deepEqual(out.tun, sample.tun);
   assert.equal(groups.some(g => g.name === "Media"), keepGroups);
   assert.equal(Boolean(sets.sites), keepRules);
+  checkAdGroups(groups, main, ads);
   assert.equal(Boolean(sets.cv_route_ads), ads);
+  assert.equal(Boolean(sets["cv_route_cn-domain"]), ads || custom);
+  assert.equal(out.rules.filter(r => r.endsWith("," + domesticAds) || r.endsWith("," + globalAds)).length,
+    ads ? 4 : 0);
   assert.equal(Boolean(sets["cv_route_priority-ads"]), ads);
   assert.equal(Boolean(sets["cv_route_priority-exclude-ads"]), ads);
   assert.equal(Boolean(sets["cv_route_priority-direct"]), custom);
@@ -250,11 +267,45 @@ const netflixGate = strict.rules.findIndex(r => r.endsWith(",cv_netflix_route"))
 assert(netflixGate > 0);
 assert(strict.rules.slice(0, netflixGate).every(r => r.includes("cv_route_priority-")));
 assert(strict.rules.some(r => r.includes("cv_route_ads") && r.includes("(NOT,((RULE-SET,cv_route_priority-exclude-ads)))")));
-for (const [key, target] of [["proxy", "🌐 国外网站"], ["github", "🐙 GitHub"], ["direct", "DIRECT"], ["ads", "REJECT"]]) {
+for (const [key, target] of [["proxy", "🌐 国外网站"], ["github", "🐙 GitHub"], ["direct", "DIRECT"], ["ads", globalAds]]) {
   const test = "RULE-SET,cv_route_priority-" + key;
   const i = strict.rules.indexOf(test + "," + target);
   assert(i >= 0 && i < netflixGate);
   if (key === "proxy" || key === "github") assert.equal(strict.rules[i + 1], test + ",REJECT");
+}
+// Custom ads keep priority over direct rules. Public ads retain the API and list exceptions.
+const adSnippet = read("rules/ads.yaml");
+for (const [source, forced] of [["cv_route_priority-ads", true], ["cv_route_ads", false]]) {
+  const index = strict.rules.findIndex(r => r.includes("RULE-SET," + source + ")") &&
+    r.endsWith("," + domesticAds));
+  assert(index >= 0 && (forced ? index < netflixGate : index > netflixGate));
+  const [cn, blockCN, foreign, blockForeign] = strict.rules.slice(index, index + 4);
+  const test = foreign.slice(0, foreign.lastIndexOf(","));
+  assert(foreign.endsWith("," + globalAds));
+  assert.equal(cn, "AND,((" + test + "),(RULE-SET,cv_route_cn-domain)," +
+    "(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google))))," + domesticAds);
+  assert.equal(blockCN, cn.replace(/,[^,]+$/, ",REJECT"));
+  assert.equal(blockForeign, test + ",REJECT");
+  if (!forced) {
+    for (const api of ["graph.instagram.com", "graph-fallback.instagram.com"])
+      assert(test.includes("(NOT,((DOMAIN-SUFFIX," + api + ")))"));
+  }
+  for (const rule of [cn, blockCN, foreign, blockForeign]) assert(adSnippet.includes("  - " + rule + "\n"));
+}
+// An airport may already have our preferred group and regional provider names.
+const adConflict = run(template, {
+  ...sample, "proxy-groups": [...sample["proxy-groups"], group(domesticAds, "Demo"), group(globalAds, "DIRECT")],
+  "rule-providers": Object.fromEntries(["cn-domain", "foreign", "google"].map(key =>
+    ["cv_route_" + key, { type: "inline", behavior: "domain", payload: ["unrelated.example"] }]))
+}, { ...strictFlags, KEEP_SUBSCRIPTION_GROUPS: true, KEEP_SUBSCRIPTION_RULES: true });
+for (const name of [domesticAds, globalAds]) {
+  const alternative = adConflict["proxy-groups"].find(g => g.name === name + "·");
+  assert.equal(alternative.proxies[0], "REJECT");
+  assert.equal(adConflict.rules.filter(r => r.endsWith("," + alternative.name)).length, 2);
+}
+for (const key of ["cn-domain", "foreign", "google"]) {
+  assert(adConflict.rules[0].includes("RULE-SET,cv_route_" + key + "_2)"));
+  assert(!adConflict["rule-providers"]["cv_route_" + key + "_3"]);
 }
 for (const p of remotes) {
   const file = p.url.split("/main/clash/")[1];
@@ -294,13 +345,15 @@ const noExit = run(template, {
   "proxy-groups": [group("Proxy", "DIRECT", "PASS", "Local"), group("AI", "DIRECT", "Proxy")],
   rules: ["MATCH,DIRECT"]
 }, { ...strictFlags, KEEP_SUBSCRIPTION_GROUPS: true });
+checkAdGroups(noExit["proxy-groups"], "Proxy", true);
 for (const g of noExit["proxy-groups"]) {
+  if (g.name === domesticAds) continue;
   assert(!g.proxies.some(n => ["DIRECT", "PASS", "Local"].includes(n)), g.name);
 }
 assert.deepEqual(noExit["proxy-groups"].find(g => g.name === "Proxy").proxies, ["REJECT"]);
 const providerOnly = run(template, { "proxy-providers": { example: {type: "inline", payload: []} } }, strictFlags);
 for (const g of providerOnly["proxy-groups"]) {
   assert.equal(g["empty-fallback"], "REJECT");
-  assert(g["exclude-type"].split("|").includes("Direct"));
+  if (!isAdGroup(g)) assert(g["exclude-type"].split("|").includes("Direct"));
 }
 console.log("All three scripts, %d switch combinations per variant, dependencies and domain packing passed.", count);

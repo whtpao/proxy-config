@@ -69,7 +69,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js
 以下默认分流适用于未命中自定义策略的请求。
 
 - **独立分组**包括 Netflix、AI（ChatGPT、Claude、Gemini 等共用一组）、YouTube、Google、GitHub、Telegram、TikTok、Instagram、Facebook、X（Twitter）和 Disney+。Netflix 和 Telegram 同时提供域名及 IP 规则。
-- **广告拦截**默认开启。若出现误拦截，可在 [settings.json](clash/settings.json) 中把 `ENABLE_AD_BLOCK` 改为 `false`。保留机场规则时，机场自带的拦截仍然有效。
+- **国内广告和海外广告**分别控制，默认都选 `REJECT`。国内应用需要加载广告时，可只把「🇨🇳 国内广告」改为 `DIRECT`，「🌐 海外广告」继续拦截。分组按请求的域名判断，切换会影响所有应用。首次使用需更新覆写或规则方案，详见[广告分组](clash/README.md#广告分组)。
 - **国内 AI 直连**优先于海外 AI 分组。Kimi、通义千问、MiniMax、DeepSeek、Qoder 的指定域名及子域名直接连接。完整名单见 [AI 规则](clash/rules/ai.yaml)。
 - **11 个专属服务优先于通用国内域名集**。Claude 和 Anthropic API 走 AI 组，GitHub 先于 Microsoft 直连。`google.cn`、`googleapis.cn`、`gstatic.cn` 及其子域名走 Google 组。Gemini 走 AI 组，YouTube 走自己的组。
 - **其他网站**依次判断 Apple、Microsoft、Steam 国区、国内游戏和国内域名直连，再匹配国外域名集（`geolocation-!cn`）。只有缺少域名时才按国内 IP 直连。其余请求交给「漏网之鱼」。
@@ -77,7 +77,7 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js
 
 ### 只使用部分规则
 
-单独使用片段时按手动插入顺序匹配，完整的自定义优先逻辑见覆写脚本和规则方案。如果只需要某几类规则，可跳过覆写脚本，从 [YAML 片段](clash/rules/) 中挑选。把 `rule-providers` 和 `sub-rules` 的子项并入配置中的同名字段，按顺序插入 `rules` 条目，并把策略组名换成自己的组名。片段不能单独作为订阅导入。
+单独使用片段时按手动插入顺序匹配，完整的自定义优先逻辑见覆写脚本和规则方案。如果只需要某几类规则，可跳过覆写脚本，从 [YAML 片段](clash/rules/) 中挑选。广告片段需同时合并两个策略组。把 `rule-providers` 和 `sub-rules` 的子项并入配置中的同名字段，按顺序插入 `rules` 条目，并把策略组名换成自己的组名。片段不能单独作为订阅导入。
 
 各片段的插入位置、脚本开关和兜底行为见 [Clash 详细说明](clash/README.md)。
 

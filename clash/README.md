@@ -8,7 +8,7 @@
 
 iPhone 请用 [rule-scheme-ios.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-ios.yaml)，Mac 增强版请用 [rule-scheme-stun.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml)。两者需要内核支持 `PROTOCOL,STUN`。上面的通用方案保留端口与主机名识别。[国内 WebRTC](#国内-webrtc) 说明了通话例外和验证方法。
 
-- **选节点**。方案使用 [include-all](https://clash.md/zh/guide/config/proxy-groups) 引入所选来源的节点和代理集合。主组和其他 13 组均可选节点，其他组默认跟随「🚀 节点选择」。节点名称应唯一。方案不写入节点、机场地址、凭据、DNS 或 TUN 设置。
+- **选节点**。方案使用 [include-all](https://clash.md/zh/guide/config/proxy-groups) 引入所选来源的节点和代理集合。主组和 13 个跟随组均可选节点，两个广告组另有固定选项，默认拦截。节点名称应唯一。方案不写入节点、机场地址、凭据、DNS 或 TUN 设置。
 - **分流与更新**。规则顺序与下方脚本的默认分流一致，已展开子规则以便在规则库查看。内置备用规则随方案文件更新。远程 [MRS 规则集](https://clash.md/zh/guide/config/rule-providers) 请求间隔为 12 小时，部分资源更新后需重新激活配置。只导入本地文件时，修改组名或匹配顺序后需重新导入新版方案。
 - **生成方式**。从公开模板读取 `ENABLE_CUSTOM_RULES` 和 `ENABLE_AD_BLOCK`，并用 `AUTO_TEST_INTERVAL_MINUTES` 控制独立前置测速。其余订阅、IPv6 和合并选项仅用于 JS。模板和开关变更时由同一工作流更新通用版、Mac 增强版和 iPhone 版。本地可在仓库根目录运行 `node .github/scripts/build_scheme.cjs` 重新生成。
 
@@ -54,9 +54,9 @@ https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js
 | --- | --- | --- |
 | `ENABLE_IPV6` | `null` | 保留订阅原有的 `ipv6` 和 `dns.ipv6`。设为 `true` 或 `false` 同时开启或关闭两项，保留 DNS 启用状态、TUN 及系统网络设置 |
 | `ENABLE_CUSTOM_RULES` | `true` | 启用国内通话分流和常用 STUN/TURN 保护、局域网、指定国内 AI、Apple、Microsoft、Steam 国区、国内游戏和国内域名及 IP 直连。关闭后仍保留专属服务、Google 域名和国外域名分流 |
-| `ENABLE_AD_BLOCK` | `true` | 启用本仓库的广告拦截，独立于机场自带的拦截 |
+| `ENABLE_AD_BLOCK` | `true` | 生成国内和海外两个广告组，默认均拒绝。关闭后同时移除两组及相应规则，机场规则另行控制 |
 | `KEEP_SUBSCRIPTION_RULES` | `false` | 保留订阅原兜底前的规则、子规则及其规则集。关闭后也会去掉机场的拒绝和广告规则，DNS 需要的集合除外 |
-| `KEEP_SUBSCRIPTION_GROUPS` | `false` | 复用订阅分组。关闭后按模板创建主组与 13 个跟随组，继续使用原节点和节点提供器 |
+| `KEEP_SUBSCRIPTION_GROUPS` | `false` | 复用订阅分组。关闭后按模板创建主组与 13 个跟随组，广告组由上方开关控制。继续使用原节点和节点提供器 |
 | `FOLLOW_SUBSCRIPTION_MATCH` | `false` | 默认兜底跟随主组，排除直连和放行。开启后单独采用原 `MATCH` 或 `FINAL` 目标，即使关闭机场规则也会尝试沿用，可能直连 |
 | `AUTO_TEST_INTERVAL_MINUTES` | `0` | 仅用于规则库方案。0 只启用手动前置，正整数启用自动测速，单位为分钟 |
 | `DOMAIN_PACK_MIN` | `16` | 连续同策略的普通域名规则达到阈值时合并。可填 `0` 关闭，或填至少 `2` 的整数 |
@@ -98,12 +98,26 @@ Netflix、AI、YouTube、Google、GitHub、Telegram、TikTok、Instagram、Faceb
 - 默认从主组、所有代理服务组、国外网站和兜底组排除直连与放行策略。国内直连和广告拦截仍按规则处理。
 - 客户端可能记住此前手选的节点。如需统一切换，请将这些组的选项切回主组一次。
 
+### 广告分组
+
+国内应用需要观看广告才能使用功能时，在代理菜单中把「🇨🇳 国内广告」改为 `DIRECT`，保留「🌐 海外广告」为 `REJECT`，然后重新打开相关页面。用完可以切回 `REJECT`。首次启用需更新脚本或规则方案，单独刷新规则集不会增加分组。
+
+| 分组 | 默认 | 其他选择 |
+| --- | --- | --- |
+| 🇨🇳 国内广告 | `REJECT` | `DIRECT` 或跟随节点选择 |
+| 🌐 海外广告 | `REJECT` | 跟随节点选择 |
+
+- 只有命中原有广告规则的请求才会分组。命中国内域名集、且未命中国外域名集和 Google 域名集的广告进入国内组。冲突或归属未知的广告进入海外组。各组选择独立生效。代理不支持 UDP 时，该组的 UDP 请求会被拒绝。
+- 规则判断的是广告域名。国内应用也可能调用海外平台。选择直连会放行所有应用命中的国内广告，可能包括统计、日志或与业务共用的域名。需要精确排除某个公共广告域名时，见 [`exclude-ads` 的用法](#自定义规则)。
+- 分组依赖当时加载的规则集。未被广告库收录或无法识别域名的请求按普通规则处理。即使关闭 `ENABLE_CUSTOM_RULES`，启用广告功能时仍会读取国内域名集用于分类，不会因此开启普通国内直连。
+- 关闭 `ENABLE_AD_BLOCK` 会同时取消本仓库的两个广告组。保留的订阅规则、应用自身和系统 DNS 拦截仍可能影响访问。订阅若已有同名组，脚本会在新增组名末尾添加「·」以示区分。
+
 ### 当前匹配顺序
 
 Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方案先匹配[自定义的广告、代理和直连规则](#自定义规则)，再依次执行下列默认规则。
 
 1. **Netflix** 优先。按域名匹配，只有目标 IP 时才匹配 Netflix 网段。
-2. **广告拦截**使用 `category-ads-all`。放过 `graph.instagram.com`、`graph-fallback.instagram.com` 及其子域名，继续匹配后续规则。
+2. **公共广告**使用 `category-ads-all`，按[广告分组](#广告分组)处理。放过 `graph.instagram.com`、`graph-fallback.instagram.com` 及其子域名，继续匹配后续规则。
 3. **WebRTC、局域网和指定国内 AI**。先检查[通话进程和 WebRTC](#国内-webrtc)，再检查本机和私有域名，缺少域名时才检查私有 IP。随后按下表中的域名后缀判断国内 AI。
 4. **专属服务代理**依次匹配 AI、YouTube、Google、GitHub、Telegram、TikTok、Instagram、Facebook、X（Twitter）和 Disney+。即使同时命中国内域名集也优先走专属组。Telegram 只在没有域名时匹配 IP 网段。
 5. **其余直连**依次匹配 `webrtc-cn`、Apple、Microsoft、Steam 国区、国内游戏和中国大陆域名。
@@ -135,12 +149,12 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 
 ## 方式二 · 按需合并 YAML 片段
 
-除通话片段引用的独立清单外，单独使用片段不会自动引入其他自定义优先清单。需要完整优先级时，请使用新版覆写或规则方案。YAML 片段只提供规则，不会自动建立跟随关系。若要手动配置统一切换，在各服务的 `select` 组中把主组名放在 `proxies` 首项，后面列出可单独选择的节点。主组不能反向引用这些服务组。按下表顺序合并需要的片段。保留订阅中的明确拒绝和广告例外在前。手动合并时，将 `cn.yaml` 的两条规则分开放置，让专属服务先于国内域名，国外域名先于国内 IP。
+除通话和广告片段引用的独立清单外，单独使用片段不会自动引入其他自定义优先清单。需要完整优先级时，请使用新版覆写或规则方案。广告片段包含两个独立的手选组，其他片段需配合已有策略组使用。若要手动配置统一切换，在各服务的 `select` 组中把主组名放在 `proxies` 首项，后面列出可单独选择的节点。主组不能反向引用这些服务组。按下表顺序合并需要的片段。保留订阅中的明确拒绝和广告例外在前。手动合并时，将 `cn.yaml` 的两条规则分开放置，让专属服务先于国内域名，国外域名先于国内 IP。
 
 | 配置片段 | 用途 | 插入位置 |
 | --- | --- | --- |
 | [netflix.yaml](rules/netflix.yaml) | Netflix、Fast.com 和 Netflix IP | 通用代理规则之前 |
-| [ads.yaml](rules/ads.yaml) | 广告域名拦截，保留 Instagram Graph API | Netflix 之后 |
+| [ads.yaml](rules/ads.yaml) | 国内和海外广告分组，保留公共广告排除清单和 Instagram Graph API 例外 | 自定义广告四条在自定义直连前，公共广告四条在 Netflix 之后 |
 | [webrtc-cn.yaml](rules/webrtc-cn.yaml) | 常用 STUN/TURN 保护和国内通话应用直连 | 前三条在广告后、局域网前，最后一条在专属服务和其余订阅规则后、通用直连前 |
 | [webrtc-stun.yaml](rules/webrtc-stun.yaml) | Project Clash Mac 增强版，额外识别明文 UDP STUN | 与通用版放置顺序相同 |
 | [webrtc-ios.yaml](rules/webrtc-ios.yaml) | Project Clash iPhone 版，启用增强保护和通话目标例外 | 三个 WebRTC 片段只选一个。前五条在广告后、局域网前，最后一条在专属服务和其余订阅规则后、通用直连前 |
@@ -164,6 +178,7 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 | [cn.yaml](rules/cn.yaml) 第二条 | 国内 IP 直连 | 最终兜底之前 |
 | [fallback.yaml](rules/fallback.yaml) | 未匹配流量及 UDP 保护 | 替换末尾的兜底规则 |
 
+- 使用广告片段时，把两个 `proxy-groups` 列表项加入配置，将其中的「🚀 节点选择」替换成实际主组名。复用 `cn.yaml`、`foreign.yaml`、`google.yaml` 时，重复的规则集只保留一份。
 - 将片段的 `rule-providers`、`sub-rules` 子项分别并入同名字段，每个只定义一次。把 `rules` 列表项插到表中对应位置。片段不能单独作为订阅导入。
 - 把片段中的策略组名换成已有的组名。手动合并时需自行从主组、服务组、国外网站、兜底组及其下级分组中排除直连和放行选项，并设置 `empty-fallback: REJECT`。
 
@@ -246,7 +261,7 @@ github:
 | `proxy` | 国内直连、Apple 或微软 | 精简版走「海外保护」，完整版走「国外网站」 |
 | `direct` | 海外服务、广告或其他代理 | 直连，包含原本受代理保护的地址 |
 | `github` | 国内直连或微软 | GitHub 组 |
-| `ads` | 国内直连或其他服务 | 精简版走「广告」组，默认阻挡，完整版默认拒绝 |
+| `ads` | 国内直连或其他服务 | 按广告域名交给国内或海外广告组，两组默认均拒绝 |
 | `webrtc-cn` | 公共广告或专属代理 | 保留更早的处理结果，普通业务域名直连 |
 | `exclude-ads` | 公共广告集或本地广告备份 | 跳过这次广告匹配，仍可能命中其他策略 |
 

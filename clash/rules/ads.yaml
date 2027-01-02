@@ -1,12 +1,68 @@
-# 广告拦截，保留 Instagram Graph API。
+# 合并到现有配置时，用实际主代理组名替换 🚀 节点选择。重复的规则集只保留一份。
+proxy-groups:
+  - name: 🇨🇳 国内广告
+    type: select
+    proxies: ["REJECT", "DIRECT", "🚀 节点选择"]
+    default-selected: REJECT
+    empty-fallback: REJECT
+  - name: 🌐 海外广告
+    type: select
+    proxies: ["REJECT", "🚀 节点选择"]
+    default-selected: REJECT
+    empty-fallback: REJECT
+
 rule-providers:
+  cv_route_priority-ads:
+    type: http
+    behavior: domain
+    format: text
+    url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/ads.txt
+    path: ./ruleset/cv-universal/priority-ads.txt
+    interval: 43200
+  cv_route_priority-exclude-ads:
+    type: http
+    behavior: domain
+    format: text
+    url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/priority/exclude-ads.txt
+    path: ./ruleset/cv-universal/priority-exclude-ads.txt
+    interval: 43200
   cv_route_ads:
     type: http
     behavior: domain
     format: mrs
-    interval: 43200
     url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/category-ads-all.mrs
     path: ./ruleset/cv-universal/ads.mrs
+    interval: 43200
+  cv_route_cn-domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/cn.mrs
+    path: ./ruleset/cv-universal/cn-domain.mrs
+    interval: 43200
+  cv_route_foreign:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/geolocation-!cn.mrs
+    path: ./ruleset/cv-universal/foreign.mrs
+    interval: 43200
+  cv_route_google:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/mrs/geosite/google.mrs
+    path: ./ruleset/cv-universal/google.mrs
+    interval: 43200
 
 rules:
-  - AND,((RULE-SET,cv_route_ads),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),REJECT
+  # 自定义广告先于普通直连规则。
+  - AND,((RULE-SET,cv_route_priority-ads),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),🇨🇳 国内广告
+  - AND,((RULE-SET,cv_route_priority-ads),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),REJECT
+  - RULE-SET,cv_route_priority-ads,🌐 海外广告
+  - RULE-SET,cv_route_priority-ads,REJECT
+  # 公共广告保留排除清单和 Instagram Graph API 例外。
+  - AND,((AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com))))),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),🇨🇳 国内广告
+  - AND,((AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com))))),(RULE-SET,cv_route_cn-domain),(NOT,((RULE-SET,cv_route_foreign))),(NOT,((RULE-SET,cv_route_google)))),REJECT
+  - AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),🌐 海外广告
+  - AND,((RULE-SET,cv_route_ads),(NOT,((RULE-SET,cv_route_priority-exclude-ads))),(NOT,((DOMAIN-SUFFIX,graph.instagram.com))),(NOT,((DOMAIN-SUFFIX,graph-fallback.instagram.com)))),REJECT

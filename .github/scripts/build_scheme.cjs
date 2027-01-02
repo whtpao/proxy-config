@@ -61,6 +61,15 @@ const output = [
 ];
 for (const g of groups) {
   assert.equal(g.type, "select");
+  // Explicit ad controls must not inherit include-all or filters that remove REJECT/DIRECT.
+  if (g.name !== main && g["default-selected"] === "REJECT") {
+    assert.equal(g.proxies[0], "REJECT");
+    assert.equal(g["empty-fallback"], "REJECT");
+    assert.equal(g.proxies.at(-1), main);
+    output.push("  - name: " + quote(g.name), "    type: select",
+      "    proxies: " + quote(g.proxies), "    default-selected: REJECT", "    empty-fallback: REJECT");
+    continue;
+  }
   assert.equal(g.proxies.length, 1);
   assert.equal(g.proxies[0], g.name === main ? "REJECT" : main);
   output.push("  - name: " + quote(g.name), "    type: select");
