@@ -1,160 +1,182 @@
 # Proxy Config · Clash 与 Shadowrocket 分流规则
 
-仓库已改名为 `whtpao/proxy-config`。已使用旧链接的用户，请用下方新地址更新 Clash 覆写脚本和小火箭主配置。仅刷新规则集不会改写配置里的旧地址。
+为 Project Clash、Clash Verge Rev 和 Shadowrocket（小火箭）提供分流配置。**已收录的国内网站默认直连，国外网站和未匹配的请求默认走代理。** 两端共用域名和网段数据。仓库不提供节点或订阅。
 
-本仓库提供两套分流配置。先在客户端添加自己的节点或订阅，再按下表选择对应的用法。仓库不提供节点、订阅或账号。
+[导入 Clash](#clash) · [导入小火箭](#shadowrocket小火箭) · [广告分组](#广告分组) · [验证分流](#验证分流) · [更新已有配置](#客户端何时生效) · [自定义规则](#两端共用的自定义域名和-ip)
 
-| 客户端 | 从这里开始 | 分流方式 |
+## 选择配置
+
+先在客户端添加自己的节点或订阅。右键或长按下表中的方案、脚本或主配置链接，即可复制原文地址。**同一份配置只选一种分流方式**，不要同时启用本项目的 YAML 方案和 JS 覆写。
+
+| 客户端 | 推荐入口 | 也可选用 |
 | --- | --- | --- |
-| Project Clash · iPhone | [iPhone 规则方案](clash/rule-scheme-ios.yaml) 或 [iPhone 覆写](clash/override-ios.js) | 默认开启 STUN 增强保护，为微信、钉钉和腾讯会议保留[通话目标例外](clash/README.md#国内-webrtc) |
-| Project Clash · Mac | [Mac 增强方案](clash/rule-scheme-stun.yaml) 或 [Mac 增强覆写](clash/override-stun.js) | 按原生通话进程分流。需要兼容旧内核时可选[通用方案](clash/rule-scheme.yaml) |
-| Clash Verge Rev | [覆写脚本](clash/override.js) · [按需选用的 YAML 片段](clash/rules/) | 默认统一切换节点，Netflix、AI 等服务也可单独指定出口 |
-| Shadowrocket（小火箭） | [主配置](shadowrocket/shadowrocket.conf) | 与 Clash 共用自定义规则，奈飞、AI 等服务可单独选节点 |
+| Project Clash · iPhone | [iPhone 规则方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-ios.yaml) | [iPhone 覆写脚本](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override-ios.js) |
+| Project Clash · Mac | [Mac 增强规则方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml) | [Mac 增强覆写脚本](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override-stun.js) |
+| Project Clash · 通用版 | [通用规则方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml) | [通用覆写脚本](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js) |
+| Clash Verge Rev | [通用覆写脚本，复制全部代码](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js) | [手动合并 YAML 片段](clash/README.md#方式二--按需合并-yaml-片段) |
+| Shadowrocket | [主配置 shadowrocket.conf](https://raw.githubusercontent.com/whtpao/proxy-config/main/shadowrocket/shadowrocket.conf) | 配套规则集随主配置加载 |
 
-**修改 Clash 的分流选项**只需编辑 [clash/settings.json](clash/settings.json)。保存到 `main` 后，[GitHub Actions](https://github.com/whtpao/proxy-config/actions/workflows/clash.yml) 会校验设置并生成脚本和 Project Clash 规则方案。各选项的默认值和搭配方法见 [Clash 设置说明](clash/README.md#修改设置)。仓库公开，请把节点、订阅链接和凭据留在本机。
+iPhone 和 Mac 增强方案需要内核支持 `PROTOCOL,STUN`。若检查配置时提示不支持该规则，选通用版。通用版仍按常用端口和主机名识别 STUN/TURN。[查看三个版本的通话规则](clash/README.md#国内-webrtc)
 
-## 两端共用的自定义域名和 IP
-
-只需编辑 [clash/custom.yaml](clash/custom.yaml)。原直连白名单已迁入 `direct`，`ads` 中的 `+.ubixioe.com` 匹配主域名及所有子域名。通用海外域名填在 `proxy`，GitHub 填在 `github`。详见 [分类与填写示例](clash/README.md#自定义规则)。
-
-**手动指定的直连、代理和广告策略优先于公共规则和本地快照。** 例如把 `video.example.com` 写入 `proxy`，即使国内白名单包含 `+.example.com`，也会让这个子域名走代理，其他子域名仍按原规则匹配。精简版将 `proxy` 交给「海外保护」，公开完整版交给「国外网站」。`exclude-ads` 只跳过公共广告拦截，后续仍按正常规则分流。
-
-**国内 WebRTC** 的通话域名统一维护在 [`webrtc-cn`](clash/custom.yaml)。iPhone 另外按[钉钉](clash/priority/dingrtc-cn-ip.txt)和[腾讯会议](clash/priority/wemeet-cn-ip.txt)各自的大陆媒体网段和 UDP 端口识别无域名连接。通话例外只跳过额外的协议识别，仍保留常用 STUN/TURN 端口、主机名和广告检查。iPhone 无法区分访问相同目标的应用，浏览器命中例外也可能直连。详见[匹配顺序和限制](clash/README.md#国内-webrtc)。
-
-提交到 `main` 后，[同步工作流](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml) 会从同一份清单生成 Clash 的[优先清单](clash/priority/)和 MRS，以及小火箭的[主配置](shadowrocket/shadowrocket.conf)和[配套规则集](shadowrocket/rules/)。校验通过后一起发布。两端使用同一批国内外域名、局域网规则和国内 IP 网段。小火箭保留原有的节点选择方式。
-
-**立即生效**请在发布后刷新 Clash 规则集。小火箭首次加载新分类，或修改写在主配置里的自定义规则时，请先备份本地修改，在「配置」中点当前文件 →「更新配置」→「使用配置」，再建立新连接。仅刷新规则集无法更新主配置里的规则。
+> 如果还在用旧仓库地址，请用表中的 `whtpao/proxy-config` 链接更新方案、覆写或主配置。只刷新规则集会沿用旧地址。更新前请备份本地修改。
 
 ## Clash
 
-**首次升级**请在 Mac 和 iPhone 分别重新导入新版脚本或规则方案一次，使用规则模式。旧版只刷新 MRS 无法获得优先匹配能力。以后在已有分类中增删条目无需重导脚本。新增策略组或改变匹配顺序需要调整配置。
-
 ### Project Clash 规则库
 
-| 设备 | 规则方案原文 | 覆写脚本原文 |
-| --- | --- | --- |
-| iPhone | [rule-scheme-ios.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-ios.yaml) | [override-ios.js](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override-ios.js) |
-| Mac | [rule-scheme-stun.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml) | [override-stun.js](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override-stun.js) |
-| 通用版 | [rule-scheme.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml) | [override.js](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js) |
+1. 在「配置 → 规则库」导入上表的 YAML 方案。也可以先在「添加配置」中粘贴原文链接，再从「规则方案 → 来自配置链接」选择它。
+2. 为当前配置选好自己的节点来源和刚导入的规则方案，停用同类覆写。保留「原始配置」会继续沿用原来的规则。
+3. 选择「规则」模式，执行「检查配置」。打开「代理 → 🚀 节点选择」，选一个可用节点。
 
-每台设备只启用一个入口。iPhone 和 Mac 增强版需要 Project Clash 支持 `PROTOCOL,STUN`，请关闭客户端的「不让网页查到真实 IP」，避免它先行拒绝通话。原通用链接仍保留兼容行为，iPhone 用户要切换到上表的 iPhone 链接才能使用新策略。已用本地精简版时只需更新本地脚本。
-
-1. 在「配置 → 规则库」添加规则方案。可用上方配置链接，或下载 YAML 后从文件导入。如果当前版本只在「添加配置」中提供链接入口，从那里导入后，在规则方案里选「来自配置链接」的方案。
-2. 在配置里选择自己的节点来源和刚导入的规则方案。关闭同类覆写脚本，避免重复处理。选择「规则」模式并检查配置。直接使用「原始配置」时，规则库的方案不会接管分流。
-3. 在「代理 → 🚀 节点选择」切换节点或本地创建的链式代理。AI、Netflix 等分组默认跟随，也能单独选择。
-
-**独立切换前置节点**。住宅出口保存在本机，名称以 🏠 开头，并将其 `dialer-proxy` 指向「🔗 静态IP前置节点」。在「🛠️ 静态IP手动前置」选择机场节点，再到主组或服务组选择住宅出口。以后只切换手动前置，新连接继续使用同一个住宅出口。已有固定链路需要先改为引用前置组。详见[本地住宅出口设置](clash/README.md#独立切换住宅出口的前置节点)。
-
-这是包含策略组和路由的完整规则方案。导入时请选「规则方案」，不要把它当成单个 MRS 规则集。详见[规则库说明](clash/README.md#project-clash-规则库方案)。
+规则方案包含策略组和匹配顺序，不写入节点、DNS 或 TUN 设置。导入时请选择「规则方案」，单个 MRS 规则集无法替代它。需要给本地住宅出口切换上游时，见[独立切换前置节点](clash/README.md#独立切换住宅出口的前置节点)。客户端操作可参考 [Mac 指南](https://clash.md/zh/guide/macos) 和 [iPhone 指南](https://clash.md/zh/guide/ios)。
 
 ### 使用覆写脚本
 
-[打开 override.js 原文](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js)
+- **Project Clash** 在「配置 → 覆写库」导入对应设备的 JS 原文链接。在当前配置的「覆写脚本」中选用它，执行「检查配置」。
+- **Clash Verge Rev** 打开 [override.js 原文](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js)，复制全部代码。要应用到全部订阅，在「订阅」页编辑「全局扩展脚本」。只改一份订阅时，右键该订阅，选择「扩展脚本」。选一个位置粘贴、保存并重载订阅。[扩展脚本说明](https://www.clashverge.dev/guide/extend.html)
 
-先备份原有覆写。Project Clash 可复制上表中与设备对应的覆写链接。Clash Verge Rev 使用下方通用版。
-
-```text
-https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/override.js
-```
-
-- **Project Clash** 在「配置 → 覆写库」导入上表中与设备对应的覆写原文链接，再到当前订阅的「覆写脚本」中选用它。用「检查配置」确认生效。GitHub 的 `/blob/` 网页地址会导入 HTML。
-- **Clash Verge Rev** 打开上面的原文，复制完整代码。在「订阅」中编辑「全局扩展脚本」，或右键指定订阅选择「扩展脚本」。选一个位置粘贴并保存，重新加载订阅。
-
-切换到「规则」模式。日常只需在「🚀 节点选择」里切换节点。当前设置只从机场取节点和节点提供器，分流规则、可见策略组和兜底均由本仓库管理。
-
-**统一切换**时，Netflix、AI 等 11 个服务组以及「国外网站」「漏网之鱼」默认都跟随主组。国内直连和广告拦截规则保持不变。
-
-**单独固定**时，在某个服务组里直接选择节点。例如给 AI 选美国节点，给 Netflix 选新加坡节点。之后切换主组时，这两组会保持原选择。要恢复跟随，在对应组里重新选「节点选择」即可。升级后如果客户端保留了旧选择，只需把想跟随的组切回主组一次。
-
-以下默认分流适用于未命中自定义策略的请求。
-
-- **独立分组**包括 Netflix、AI（ChatGPT、Claude、Gemini 等共用一组）、YouTube、Google、GitHub、Telegram、TikTok、Instagram、Facebook、X（Twitter）和 Disney+。Netflix 和 Telegram 同时提供域名及 IP 规则。
-- **国内广告和海外广告**分别控制，默认都选 `REJECT`。国内应用需要加载广告时，可只把「🇨🇳 国内广告」改为 `DIRECT`，「🌐 海外广告」继续拦截。分组按请求的域名判断，切换会影响所有应用。首次使用需更新覆写或规则方案，详见[广告分组](clash/README.md#广告分组)。
-- **国内 AI 直连**优先于海外 AI 分组。Kimi、通义千问、MiniMax、DeepSeek、Qoder 的指定域名及子域名直接连接。完整名单见 [AI 规则](clash/rules/ai.yaml)。
-- **11 个专属服务优先于通用国内域名集**。Claude 和 Anthropic API 走 AI 组，GitHub 先于 Microsoft 直连。`google.cn`、`googleapis.cn`、`gstatic.cn` 及其子域名走 Google 组。Gemini 走 AI 组，YouTube 走自己的组。
-- **其他网站**依次判断 Apple、Microsoft、Steam 国区、国内游戏和国内域名直连，再匹配国外域名集（`geolocation-!cn`）。只有缺少域名时才按国内 IP 直连。其余请求交给「漏网之鱼」。
-- **代理不可用时**，当前脚本对命中的专属代理服务拒绝连接或返回连接失败，不回退直连。11 组服务有内置域名，Netflix 和 Telegram 另有内置网段。详见[保护范围](clash/README.md#代理保护范围)。
+切换到「规则」模式。默认覆写沿用订阅的节点和节点提供器，由本项目管理可见分组、分流规则和兜底策略。
 
 ### 只使用部分规则
 
-单独使用片段时按手动插入顺序匹配，完整的自定义优先逻辑见覆写脚本和规则方案。如果只需要某几类规则，可跳过覆写脚本，从 [YAML 片段](clash/rules/) 中挑选。广告片段需同时合并两个策略组。把 `rule-providers` 和 `sub-rules` 的子项并入配置中的同名字段，按顺序插入 `rules` 条目，并把策略组名换成自己的组名。片段不能单独作为订阅导入。
+如要保留自己的策略组和路由，从 [YAML 片段](clash/rules/) 挑选需要的分类，按[插入顺序](clash/README.md#方式二--按需合并-yaml-片段)合并。广告片段同时需要两个策略组。片段不能单独当作订阅导入。
 
-各片段的插入位置、脚本开关和兜底行为见 [Clash 详细说明](clash/README.md)。
+### 选择节点
+
+日常只需切换「🚀 节点选择」。以下 11 个服务组以及「🌐 国外网站」「🐟 漏网之鱼」默认都跟随它。
+
+- Netflix、YouTube、TikTok、Disney+
+- AI（ChatGPT、Claude、Gemini 等）、Google、GitHub
+- Telegram、Instagram、Facebook、X（Twitter）
+
+例如，在 Netflix 组单独选一个节点，随后切换主组，Netflix 会继续用原来选定的节点。要恢复跟随，在 Netflix 组重新选择「🚀 节点选择」。客户端保留了上次的手动选择时也可这样处理。
+
+### 广告分组
+
+**国内应用要求看广告才能继续时**，先把「🇨🇳 国内广告」改为 `DIRECT`，让「🌐 海外广告」保持 `REJECT`，然后重新打开页面。用完可切回 `REJECT`。
+
+| Clash 分组 | 默认 | 其他选项 |
+| --- | --- | --- |
+| 🇨🇳 国内广告 | `REJECT` 拦截 | `DIRECT` 直连，或跟随「🚀 节点选择」 |
+| 🌐 海外广告 | `REJECT` 拦截 | 跟随「🚀 节点选择」 |
+
+分组看**广告请求的域名**。命中广告规则后，如果域名在国内域名集中，且不在国外域名集和 Google 域名集中，就进入国内组。其余广告进入海外组。切换会影响所有应用，国内应用也可能请求海外广告。[查看分类和误拦截处理](clash/README.md#广告分组)
+
+首次增加这两个分组需要更新脚本或规则方案。小火箭的广告规则仍统一使用 `REJECT`。
 
 ## Shadowrocket（小火箭）
 
-已使用下方链接的用户可直接「更新配置」。首次导入请复制主配置地址，配套规则集会随配置一起加载。
+复制主配置地址即可，无需逐个添加规则集。
 
 ```text
 https://raw.githubusercontent.com/whtpao/proxy-config/main/shadowrocket/shadowrocket.conf
 ```
 
-1. 进入「配置」，点右上角「＋」，粘贴地址并下载。若之前用的是旧仓库或根目录地址，请用此链接重新导入。
-2. 点 `shadowrocket.conf` →「使用配置」，回到首页，把「全局路由」设为「配置」。
-3. 打开「代理分组」，分别为「国外网站」和「奈飞」选择节点。给「奈飞」选择支持目标地区播放的节点。AI、YouTube、Google、GitHub、Telegram、TikTok、Instagram、Facebook、X、Disney+ 默认跟随「国外网站」，也可单独选择节点。
+1. 在「配置」点右上角「＋」，粘贴地址并下载。
+2. 点 `shadowrocket.conf`，选择「使用配置」，回到首页将「全局路由」设为「配置」。
+3. 在「代理分组」中分别为「国外网站」和「奈飞」选节点。AI、YouTube、Google、GitHub 等其他服务默认跟随「国外网站」，也可以单独选择。
 
-**匹配顺序**
+[小火箭使用手册](https://github.com/LOWERTOP/Shadowrocket/wiki) · [查看主配置](shadowrocket/shadowrocket.conf) · [配套规则集](shadowrocket/rules/)
 
-1. 先查 `clash/custom.yaml` 中明确指定的广告、代理和直连规则。精确域名生成 `DOMAIN`，`+.` 生成 `DOMAIN-SUFFIX`，IPv4 和 IPv6 网段使用 `IP-CIDR` 并加 `no-resolve`。自定义广告优先于直连。例如 `pangolin.snssdk.com` 被拦截，`tp-pay.snssdk.com` 直连。
-2. 接着匹配[奈飞和 Fast.com](shadowrocket/netflix/netflix.list)、公共广告和本地网络例外。常用 STUN/TURN 目标交给「国外网站」，然后匹配其余私有地址、指定国内 AI 和专属服务。公共广告保留 Instagram Graph API 例外，`exclude-ads` 只跳过公共广告，后续规则继续生效。Google 的三个中国域名后缀先于 `.cn` 匹配。
-3. [国内通话应用](shadowrocket/rules/webrtc-cn.list)、Apple、Microsoft、Steam 国区和国内游戏默认直连。随后按顺序匹配[国内域名](shadowrocket/domains/direct.txt)和[国外域名](shadowrocket/domains/proxy.txt)。如果两边都收录同一域名，国内域名优先。国内后缀由共享域名集提供。
-4. **只有请求不带域名时才查[国内 IPv4 和 IPv6 网段](shadowrocket/rules/cn-ip.list)**。网段使用 `no-resolve`，未命中的域名即使能解析到国内 IP 也走代理。未匹配的 IP 同样走代理。小火箭由「国外网站」兜底，Clash 由「漏网之鱼」兜底，两端默认都走代理。
+## 默认分流
 
-从旧版升级时，先备份自定义内容，再点「更新配置」和「使用配置」。旧版主配置中的 `GEOIP,CN,DIRECT` 无法通过仅刷新规则集移除。如果国内服务未被收录，可以在共享清单的 `direct` 中补充。
+规则按顺序匹配，第一条命中的规则决定出口。两端共享分类数据，部分通话规则和策略组随客户端而异。
+
+1. **自定义策略优先。** 先查自定义广告，再查指定服务、代理和直连。通话域名和公共广告例外有各自的匹配位置。
+2. **Netflix、公共广告和通话规则。** Netflix 和 Fast.com 优先于公共广告。随后处理公共广告、STUN/TURN 和本地网络，具体顺序见 [Clash 规则](clash/README.md#当前匹配顺序)和[小火箭模板](shadowrocket/template.conf)。
+3. **指定国内 AI 和专属服务。** Kimi、通义千问、MiniMax、DeepSeek、Qoder 的[指定域名](clash/README.md#域名重叠时的出口)直连。例如 Gemini 命中 AI 组，GitHub 命中 GitHub 组，`google.cn` 等指定后缀走 Google 组。
+4. **常用直连与通用域名。** 国内通话域名、Apple、Microsoft、Steam 国区和国内游戏默认直连。随后先查国内域名，再查国外域名。两份通用域名集重叠时，国内域名优先。
+5. **国内 IP 和兜底。** 只有缺少域名时才按国内 IP 网段直连。有域名但未被收录的请求，即使解析到国内 IP，也由代理兜底。Clash 使用「🐟 漏网之鱼」，小火箭使用「国外网站」。
+
+Clash 默认配置中，已命中专属代理服务的请求在没有可用节点时会失败或被拒绝，避免改走直连。规则只适用于客户端接管的连接，无法仅凭一个 IP 识别所有服务。[查看保护范围](clash/README.md#代理保护范围)
+
+### 微信、钉钉和腾讯会议
+
+Project Clash 的 Mac 增强版可以识别部分原生通话进程。iPhone 版为[已收录的通话域名](clash/priority/webrtc-cn.txt)保留例外。对无域名的 UDP 连接，只有同时匹配钉钉或腾讯会议各自的大陆媒体网段和端口，才会命中对应的媒体例外。常用 STUN/TURN 端口和主机名仍会单独检查。
+
+iPhone 上其他应用访问相同的例外目标时也可能直连，未收录的通话服务器则可能走代理。出现通话异常时，先查连接记录、节点的 UDP 支持和[通话规则的适用范围](clash/README.md#国内-webrtc)。
 
 ## 验证分流
 
-保持客户端处于规则模式，用同一台设备打开下面的页面。若结果和预期不同，先在连接记录中查看命中的规则和实际节点。如自行开启保留机场规则，原订阅的明确规则可能改变测试网站的出口。
+启用新配置后，**新建连接，查看目标域名、命中规则和最终节点**。以下为仓库默认设置的预期结果。单独固定过服务节点时，应以该组当前选择为准。
 
-| 测试页 | 查看内容 |
-| --- | --- |
-| `www.google.cn`、`fonts.googleapis.cn`、`fonts.gstatic.cn` | 两端都应命中 Google 组 |
-| `kimi.ai`、`qwen.ai`、`deepseek.com` | 两端都应命中 `DIRECT` |
-| [Fast.com](https://fast.com/zh/cn/) | 测速后点「显示更多信息」，查看「客户端」地址，核对奈飞出口 |
-| [IPIP](https://www.ipip.net/) | 查看国内网站的公网 IP，核对直连出口 |
-| [IP.SB](https://ip.sb/) | 查看国外网站的公网 IP，核对代理出口 |
+| 目标 | 预期结果 | 核对重点 |
+| --- | --- | --- |
+| `kimi.ai`、`qwen.ai`、`deepseek.com` | `DIRECT` | 国内 AI 例外 |
+| `gemini.google.com` | AI | 专属服务先于 Google |
+| `www.google.cn`、`fonts.googleapis.cn`、`fonts.gstatic.cn` | Google | 指定的 `.cn` 域名也可走代理 |
+| `github.com` | GitHub | 不受 Microsoft 直连规则影响 |
+| [Fast.com](https://fast.com/zh/cn/) | Netflix / 奈飞 | 测速后在「显示更多信息」查看客户端出口 |
+| [IPIP](https://www.ipip.net/) 和 [IP.SB](https://ip.sb/) | 前者直连，后者走代理 | 对照两个出口的公网 IP |
+
+遇到以下情况时，可以先检查配置和连接记录。
+
+- **脚本第一行是 `<!DOCTYPE html>`**。导入的是 GitHub 网页，请改用[文件原文链接](#选择配置)。
+- **分组正确，但自定义规则没有命中**。检查远程优先清单是否成功下载。首次加载失败又没有缓存时，自定义规则可能暂时失效。
+- **用 `.invalid` 测试兜底却看到直连**。当前的[局域网规则](shadowrocket/rules/private.list)已收录 `.invalid`、`.test` 和 `.example` 后缀。验证兜底时，请在记录里查找真正命中 `MATCH` 或 `FINAL` 的连接。
 
 ## 规则更新
 
-### Clash 设置变更时生成脚本
-
-修改 [设置](clash/settings.json) 或 [模板](clash/template.js) 后，[生成工作流](.github/workflows/clash.yml) 随提交启动，无需等到次日。校验及测试通过且内容有变化时，机器人只提交三个版本中有变化的脚本和规则方案。Mac 增强版使用 `-stun`，iPhone 版使用 `-ios`。失败时先检查 [运行记录](https://github.com/whtpao/proxy-config/actions/workflows/clash.yml)，再修改设置重新提交。直接编辑生成的脚本会被覆盖。
-
-### 仓库每天同步
-
-[GitHub Actions 工作流](.github/workflows/netflix.yml) 计划每天**北京时间 09:30**（UTC 01:30）启动，检查 23 份 MetaCubeX 规则和小火箭的奈飞补充数据，同时从 `clash/custom.yaml` 生成两端自定义规则。实际启动时间可能因排队稍有延迟。
-
-| 规则 | 数量 | 上游 |
-| --- | ---: | --- |
-| [Clash 域名和 IP 规则](clash/mrs/) | 23 | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo) 的 GeoSite 和 GeoIP 数据 |
-| [Clash 优先清单](clash/priority/) | 24 | 由 [custom.yaml](clash/custom.yaml) 生成。iPhone 媒体网段单独使用，不扩展通用直连范围 |
-| [小火箭直连和代理域名集](shadowrocket/domains/) | 2 | 从同次合并后的 `geosite/cn.mrs` 和 `geosite/geolocation-!cn.mrs` 转换。精确域名保持原样，`+.example.org` 转为 `.example.org`，覆盖主域名和各级子域名 |
-| [小火箭服务、广告、局域网和国内网段](shadowrocket/rules/) | 15 | 通话域名来自 `webrtc-cn`，其余来自本批 MRS 和 Clash 方案的内置服务快照。国内 IP 使用 `geoip/cn.mrs`，局域网使用 `geosite/private.mrs` 和 `geoip/private.mrs` |
-| [小火箭奈飞规则](shadowrocket/netflix/netflix.list) | 1 | [同步脚本](shadowrocket/netflix/sync.py) 合并 MetaCubeX 的 Netflix 域名、IPv4、IPv6 网段和补充域名 |
-
-全部校验通过且内容有变化时，[同步程序](.github/scripts/sync_rules.py) 才会统一提交。下载或校验失败时，仓库保留上一版。可在 [Actions 运行记录](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml) 查看结果或手动运行工作流。
-
-每次修改自定义清单或定时同步，[小火箭生成器](.github/scripts/shadowrocket.py) 都会根据[模板](shadowrocket/template.conf)重建主配置和共享规则集。[发布检查](.github/scripts/test_shared_sets.py) 会把两端的域名匹配范围、局域网和国内网段逐条比对。自定义奈飞域名和网段填在 `netflix` 和 `netflix-ip`。小火箭原有的奈飞专属补充域名和节点选择保持不变。请勿直接修改生成文件。
-
-### 上游安全检查与发布权限
-
-合并自定义规则前，[安全检查](.github/scripts/rule_guard.py) 解码每份上游 MRS，核对 GitHub、AI、Google 等服务的代表域名，保留 GitHub 与 Microsoft 等已知重叠。新增单标签域名规则、局域网直连范围扩大、异常大网段或某个 IP 版本的公网地址总数增长到上次的两倍以上时，工作流会停止发布。小火箭独立的奈飞清单也会经过检查。抽查的域名不能覆盖全部网站。
-
-下载、生成和测试任务只有仓库读取权限。测试通过后，[独立发布任务](.github/workflows/publish.yml) 核对生成时的提交、文件清单和配置中的远程规则地址，只允许更新仓库已跟踪的对应生成文件。仅发布任务有写权限，且只有文件变化时才提交。请勿运行陌生评论中的修复命令，或导入来源不明的脚本和配置。
-
-**同步失败时**，先在 [Actions](https://github.com/whtpao/proxy-config/actions) 查看失败步骤。若提示 `main` 已更新，重新运行整个工作流。若提示域名或网段异常，核对上游变更和影响范围。上游修复后可等下次同步或手动重跑。确认为正常的分类调整时，再同步更新检查和测试。失败期间已发布的规则继续可用。
-
 ### 客户端何时生效
 
-仓库更新后，设备会在各自下次刷新成功时使用新规则。
+仓库发布后，设备需要成功加载新版文件。更新完请新建连接，已有长连接可能仍然使用旧出口。
 
-- **规则库方案**通过配置链接导入时，在客户端更新对应来源并检查规则方案。通过文件导入时，策略组和规则顺序变化后需重新导入。远程规则集按自身间隔更新。
-- **Clash 脚本**生成后，Project Clash 在覆写库更新链接导入的脚本，Clash Verge Rev 重新复制原文、保存并加载订阅。只刷新 MRS 文件不会更新开关。
-- **Clash 规则数据**按 `interval: 43200` 每 12 小时检查一次优先清单和 MRS 文件。手动合并的 YAML 片段有改动时需重新复制。
-- **小火箭只刷新规则集**时，在「配置」页点当前文件，选择「编译配置」或「使用配置」。点文件旁的 ⓘ →「规则集 URL」可检查各文件是否下载成功。
-- **小火箭更新主配置**时，点「更新配置」。仓库版本会覆盖本地修改，请先备份自定义内容。
-- **小火箭自动刷新**可在「设置」→「配置」开启「自动后台更新」，建议间隔设为 1 天。iOS 还需在「设置」→「通用」→「后台 App 刷新」允许小火箭后台刷新。远程主配置也会随之更新，详见 [使用手册](https://github.com/LOWERTOP/Shadowrocket/wiki)。
+| 变更 | Clash | Shadowrocket |
+| --- | --- | --- |
+| 仅更新公共域名或网段 | 等待自动检查，或手动刷新规则集 | 「编译配置」或「使用配置」刷新远程资源 |
+| 在已有分类增删自定义条目 | 刷新优先清单和 MRS，移动分类时新旧两组都要刷新 | 自定义规则可能写入主配置，先备份再「更新配置 → 使用配置」 |
+| 新增分组、调整顺序或切换版本 | 更新当前方案或覆写并重新加载 | 主配置有变动时，备份后更新并使用配置 |
+| 只改 README | 无需操作 | 无需操作 |
+
+- **Project Clash** 的远程优先清单和 MRS 每 12 小时检查一次。方案或覆写本身有变动时，在对应库更新链接来源。用本地文件导入的需换成新版文件。
+- **Clash Verge Rev** 使用同样的规则集检查间隔。手动粘贴的脚本有变动时，重新复制原文、保存并加载订阅。手动合并的 YAML 片段也需自行同步。
+- **小火箭** 的「更新配置」会覆盖本地改动。可从配置旁的 ⓘ 查看「规则集 URL」的下载状态。如需定时刷新，可在备份后启用「设置 → 配置 → 自动后台更新」。[更新方式说明](https://github.com/LOWERTOP/Shadowrocket/wiki)
+
+## 两端共用的自定义域名和 IP
+
+维护者在 [clash/custom.yaml](clash/custom.yaml) 中修改两端共用的规则。仓库公开，只填写可公开的域名或网段。节点地址、订阅链接、账号、密码和原始连接日志请留在本机。
+
+例如，要让 `example.org` 及其子域名走代理，同时让 `login.example.net` 跳过公共广告检查，可把下列条目并入**已有的同名列表**，保留原有条目，每个键只写一次。
+
+```yaml
+proxy:
+  - +.example.org
+exclude-ads:
+  - login.example.net
+```
+
+- `+.` 匹配所写域名及其所有下级域名。不加前缀只匹配完整域名。网段用 CIDR，填写到对应的 `-ip` 分类。[查看所有字段](clash/README.md#自定义规则)
+- `exclude-ads` 只跳过公共广告检查，后续仍按正常规则分流。要指定直连用 `direct`，指定代理用 `proxy`，也可以填入 `github`、`netflix` 等服务分类。
+- **自定义 `ads` 先于 `direct` 生效。** 例如现有规则将 `+.snssdk.com` 设为直连，同时把 `+.pangolin.snssdk.com` 列入广告。因此 `tp-pay.snssdk.com` 直连，`pangolin.snssdk.com` 默认拦截。若误拦来自自定义 `ads`，需要调整该条广告规则，单加 `exclude-ads` 无效。
+
+**自行维护 Fork 时**，配置里的远程地址默认仍指向 `whtpao/proxy-config`。请检查 [Clash 模板](clash/template.js)、[方案生成器](.github/scripts/build_scheme.cjs)、[小火箭生成器](.github/scripts/shadowrocket.py)和[发布校验](.github/scripts/publish.py)等处的仓库地址，重新生成后核对实际下载地址。
+
+## 仓库维护
+
+| 想修改的内容 | 编辑源文件 | 发布结果 |
+| --- | --- | --- |
+| 两端自定义规则、小火箭配置结构 | [custom.yaml](clash/custom.yaml) 或 [template.conf](shadowrocket/template.conf) | [规则同步](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml)生成优先清单、MRS、小火箭主配置和配套规则集 |
+| Clash 开关、分组或匹配逻辑 | [settings.json](clash/settings.json) 或 [template.js](clash/template.js) | [Clash 构建](https://github.com/whtpao/proxy-config/actions/workflows/clash.yml)生成通用、Mac 增强和 iPhone 三套 JS 与 YAML |
+
+提交上述源文件到 `main` 后会触发对应工作流。上游规则计划在**每天北京时间 09:30**（UTC 01:30）同步，实际启动可能受排队影响。校验通过且内容有变化时才提交生成文件。请勿直接修改生成结果。[Clash 设置与开关](clash/README.md#修改设置)
+
+<details>
+<summary>查看生成文件、发布检查和同步失败的处理方法</summary>
+
+| 生成文件 | 内容 |
+| --- | --- |
+| [Clash MRS](clash/mrs/) | 19 份域名集和 4 份 IP 集，以 [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo) 数据为基础合并自定义规则 |
+| [Clash 优先清单](clash/priority/) | 共 24 份，按版本引用。iPhone 通话媒体网段单独使用 |
+| [小火箭通用域名](shadowrocket/domains/) | 从同批国内和国外 MRS 转换的两份域名集，保留精确和后缀匹配范围 |
+| [小火箭配套规则](shadowrocket/rules/) | 15 份服务、广告、局域网、通话和国内网段规则 |
+| [小火箭奈飞规则](shadowrocket/netflix/netflix.list) | [同步脚本](shadowrocket/netflix/sync.py)合并 Netflix 域名、网段和补充数据 |
+
+[上游检查](.github/scripts/rule_guard.py)核对代表域名和异常网段变化，[共享规则测试](.github/scripts/test_shared_sets.py)比对两端通用域名、通话域名、局域网及国内网段。下载和测试任务只读，[发布任务](.github/workflows/publish.yml)核对来源提交、文件范围和远程地址后才写入。
+
+如果同步失败，仓库会保留上次发布的结果。在 [Actions](https://github.com/whtpao/proxy-config/actions) 打开失败步骤。若生成期间 `main` 已更新，请基于最新提交重新运行。若域名或网段异常，先核对上游变更及影响范围。
+
+</details>
 
 ## 数据来源与许可
 
-第三方规则数据保留各自的上游许可，见 [MetaCubeX 许可](https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE)。历史版本的通用域名集见 [Loyalsoldier 许可](https://github.com/Loyalsoldier/surge-rules/blob/master/LICENSE) 和 [GPL-3.0 文本](third-party/GPL-3.0.txt)。本仓库其余内容见 [LICENSE](LICENSE)。
+本仓库的许可见 [Apache-2.0](LICENSE)。第三方规则数据遵循各自的上游许可，见 [MetaCubeX 许可](https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE)。历史版本的通用域名集见 [Loyalsoldier 许可](https://github.com/Loyalsoldier/surge-rules/blob/master/LICENSE) 和 [GPL-3.0 文本](third-party/GPL-3.0.txt)。

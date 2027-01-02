@@ -1,12 +1,14 @@
 # Clash 分流规则
 
-先添加自己的节点或机场订阅。Project Clash 可以直接选用规则库方案。也可用覆写脚本，或按需手动合并 YAML 片段。三种方式选一种。
+请先在客户端添加节点或订阅，再从[首页的原文链接](../README.md#选择配置)选取适合设备的版本。Project Clash 可用规则方案或覆写脚本，Clash Verge Rev 使用通用覆写。已有自己的分流配置时，也可以只合并需要的 YAML 片段。同一份配置只选一种方式。
+
+[开关与默认值](#修改设置) · [节点切换](#统一切换与单独选择) · [广告分组](#广告分组) · [匹配顺序](#当前匹配顺序) · [自定义规则](#自定义规则) · [通话例外](#国内-webrtc) · [客户端更新](../README.md#客户端何时生效)
 
 ## Project Clash 规则库方案
 
-[下载 rule-scheme.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml) 后，从「配置 → 规则库」导入 Clash YAML 规则方案。也可以在添加配置时用该链接导入，在配置的「规则方案」中选择对应来源。选择自己的节点来源，停用同类覆写，切换到规则模式，再执行「检查配置」。详见 [Mac 使用指南](https://clash.md/zh/guide/macos) 和 [iPhone 使用指南](https://clash.md/zh/guide/ios)。
+先按设备选择 [iPhone 方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-ios.yaml)、[Mac 增强方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml)或[通用方案](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme.yaml)。前两种方案需要内核支持 `PROTOCOL,STUN`，通用版按端口和主机名识别。[国内 WebRTC](#国内-webrtc) 列出了通话例外和验证方法。
 
-iPhone 请用 [rule-scheme-ios.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-ios.yaml)，Mac 增强版请用 [rule-scheme-stun.yaml](https://raw.githubusercontent.com/whtpao/proxy-config/main/clash/rule-scheme-stun.yaml)。两者需要内核支持 `PROTOCOL,STUN`。上面的通用方案保留端口与主机名识别。[国内 WebRTC](#国内-webrtc) 说明了通话例外和验证方法。
+在「配置 → 规则库」中导入 YAML，或从「添加配置」导入原文链接。在当前配置中选择自己的节点来源和新导入的规则方案，停用同类覆写。切换到规则模式，执行「检查配置」。详见 [Mac 使用指南](https://clash.md/zh/guide/macos) 和 [iPhone 使用指南](https://clash.md/zh/guide/ios)。
 
 - **选节点**。方案使用 [include-all](https://clash.md/zh/guide/config/proxy-groups) 引入所选来源的节点和代理集合。主组和 13 个跟随组均可选节点，两个广告组另有固定选项，默认拦截。节点名称应唯一。方案不写入节点、机场地址、凭据、DNS 或 TUN 设置。
 - **分流与更新**。规则顺序与下方脚本的默认分流一致，已展开子规则以便在规则库查看。内置备用规则随方案文件更新。远程 [MRS 规则集](https://clash.md/zh/guide/config/rule-providers) 请求间隔为 12 小时，部分资源更新后需重新激活配置。只导入本地文件时，修改组名或匹配顺序后需重新导入新版方案。
@@ -21,7 +23,7 @@ iPhone 请用 [rule-scheme-ios.yaml](https://raw.githubusercontent.com/whtpao/pr
 3. 在「🚀 节点选择」里选住宅出口，跟随组都会使用该出口。若只想给某一服务使用，就只在该服务组里选住宅出口。两个引用相同前置组的住宅出口共用同一前置选择。
 4. 以后在手动前置组切换机场节点即可。新连接按新选择建立，已有长连接可断开重连。在连接记录中确认实际路径经过所选前置和住宅出口。
 
-仅在本地住宅节点的定义中加入这一行：
+在本地住宅节点的定义中加入以下字段。
 
 ```yaml
 dialer-proxy: "🔗 静态IP前置节点"
@@ -184,7 +186,7 @@ Clash 从上到下匹配，先命中的策略生效。新版覆写和规则方�
 
 ## 自定义规则
 
-[custom.yaml](custom.yaml) 生成 Clash 的 23 个 MRS、独立文本清单和[小火箭主配置](../shadowrocket/shadowrocket.conf)中的自定义规则。小火箭用户请在发布后更新并使用主配置，详见[两端更新说明](../README.md#客户端何时生效)。只写公开的域名或网段。不要写订阅链接、节点地址或凭据。原 `custom-direct.txt` 的 7 条记录已迁到 `direct`。升级时必须重新加载一次新版脚本或规则方案，以注册新的远程清单。
+[custom.yaml](custom.yaml) 生成 Clash 的 23 个 MRS、独立文本清单和[小火箭主配置](../shadowrocket/shadowrocket.conf)中的自定义规则。小火箭用户请在发布后更新并使用主配置，详见[两端更新说明](../README.md#客户端何时生效)。只写公开的域名或网段。不要写订阅链接、节点地址或凭据。旧的 `custom-direct.txt` 已迁入 `direct`。
 
 | 字段 | 合并目标 |
 | --- | --- |
@@ -222,7 +224,7 @@ github:
 
 **只选一个入口**，重新加载脚本或方案，检查配置后使用规则模式并新建连接。仅刷新域名清单不会改变匹配逻辑。增强覆写在 `main` 运行时检查 Project Clash 的[脚本环境](https://github.com/ProjectClash/Clash-Client/blob/main/apple/ClashClient/Sources/ConfigUI/ScriptEngine.swift#L419-L456)，未识别时使用通用逻辑。增强 YAML 直接包含协议规则，其他内核可能无法载入。切回同类型的通用版即可关闭协议识别。
 
-**Project Clash 设置**建议将「UDP 兜底」设为「拒绝全部落到兜底的 UDP」，并保持「不让网页查到真实 IP」关闭。后一个开关会[在前面插入 STUN 拒绝规则](https://github.com/ProjectClash/Clash-Client/blob/main/apple/ClashClient/Sources/ConfigUI/ClientBehaviors.swift#L59-L89)，可能提前拦住原生通话。代理节点需支持 UDP。
+**Project Clash 通话排查**  需要代理的 UDP 通话请使用支持 UDP 的节点。如果连接记录显示 STUN 被提前拒绝，检查「不让网页查到真实 IP」是否启用。这个选项会[添加 STUN 拒绝规则](https://github.com/ProjectClash/Clash-Client/blob/main/apple/ClashClient/Sources/ConfigUI/ClientBehaviors.swift#L59-L89)，可能先于本方案的通话例外生效。关闭它会取消客户端这层拦截，浏览器访问例外目标时也可能直连。仅在了解这一影响、需要验证通话时调整，并用新连接复测。
 
 **iPhone 如何决定通话出口**
 
@@ -246,7 +248,7 @@ github:
 
 - **添加域名**时，`+.dingtalk.com` 已经覆盖 `mcs.dingtalk.com` 及其下级域名。共享云服务只添加核实过的业务主机，避免把整个 `qq.com`、`tencent.com`、`aliyuncs.com` 或 `myqcloud.com` 纳入本类。此处不填 IP、进程名或端口。
 - **公开 Clash 方案**在自定义强制策略、Netflix 和广告检查后识别常用 STUN/TURN。可识别的微信、钉钉和腾讯会议原生进程以及本地网络可直连。其余命中交给「国外网站」，节点不支持 UDP 时拒绝。普通通话域名在专属服务和保留的订阅规则之后、通用国内直连之前匹配。关闭 `ENABLE_CUSTOM_RULES` 会同时关闭本段通话规则。
-- **精简版**在 Mac 和 iPhone 上均默认启用 `WEBRTC_STUN_GUARD`，支持的 Project Clash 宿主才会生成协议规则。iPhone 仅对前述两类目标豁免新增检查，`WEBRTC_STRICT_UDP` 默认关闭。将前者设成 `false` 可关闭增强识别，常用端口和主机名保护仍保留。首次加载失败且无缓存时，iPhone 精简版为三份通话清单提供[内置快照](https://github.com/ProjectClash/Clash/blob/main/rules/provider/provider.go#L151-L180)。远程内容或有效缓存加载后替换快照。
+- **检查是否启用了增强识别**。在生效配置中搜索 `PROTOCOL,STUN`，核对匹配条件和目标组。iPhone 版还应加载 `cv_route_priority-dingrtc-cn-ip` 和 `cv_route_priority-wemeet-cn-ip`。客户端自行插入的单条 `PROTOCOL,STUN,REJECT` 不能证明本方案已生效。
 - **小火箭**使用端口和常用主机名通配符识别 STUN/TURN，不依赖进程名。首次更新并使用主配置后，可单独刷新 `webrtc-cn.list`。两个客户端都应选支持 UDP 的代理节点。
 - **检查连接**时，`quic.conn.wemeet.qq.com:8080` 等业务地址应直连。浏览器连接 `stun.example.org:443` 或非本地目标的 3478–3481、5349、19302–19309 端口时应走代理。Clash 也识别以点或连字符分隔的 STUN/TURN 标签，包括常见数字后缀。增强版可用同一非标准端口分别检查 STUN 和普通 UDP，只有识别出的 STUN 会触发新增条件。保护只覆盖客户端接管并成功识别的流量，无法覆盖所有加密中继、其他点对点媒体或绕过隧道的连接。
 
@@ -258,22 +260,29 @@ github:
 
 | 自定义项 | 同时命中的默认规则 | 新版结果 |
 | --- | --- | --- |
-| `proxy` | 国内直连、Apple 或微软 | 精简版走「海外保护」，完整版走「国外网站」 |
+| `proxy` | 国内直连、Apple 或微软 | 交给「国外网站」，默认跟随主组 |
 | `direct` | 海外服务、广告或其他代理 | 直连，包含原本受代理保护的地址 |
 | `github` | 国内直连或微软 | GitHub 组 |
 | `ads` | 国内直连或其他服务 | 按广告域名交给国内或海外广告组，两组默认均拒绝 |
 | `webrtc-cn` | 公共广告或专属代理 | 保留更早的处理结果，普通业务域名直连 |
 | `exclude-ads` | 公共广告集或本地广告备份 | 跳过这次广告匹配，仍可能命中其他策略 |
 
-尽量不要把同一域名写入多个自定义分类。发生重叠时，按组顺序匹配，不比较域名长短。默认先查自定义广告，再查 Netflix、GitHub、其他海外服务、通用代理、Apple、Microsoft、直连。完整版本的其他海外服务顺序为 AI、YouTube、Google、Telegram、TikTok、Instagram、Facebook、X、Disney+。精简版把这些服务与通用代理合并交给「海外保护」。只有没有域名的请求才查自定义网段，顺序为 Netflix、Telegram、直连。公开版仍尊重 `ENABLE_AD_BLOCK` 和 `ENABLE_CUSTOM_RULES` 开关。
+同一域名命中多个自定义分类时，先匹配到的规则生效。更具体的域名不会自动获得更高优先级。默认顺序如下。
+
+1. 自定义 `ads`。
+2. Netflix、GitHub、AI、YouTube、Google、Telegram、TikTok、Instagram、Facebook、X、Disney+。
+3. 通用 `proxy`，然后是 Apple、Microsoft 和 `direct`。
+4. 仅当请求没有域名时，依次查 Netflix、Telegram 和直连网段。
+
+例如，`+.snssdk.com` 在 `direct` 中，`+.pangolin.snssdk.com` 在 `ads` 中。默认设置下，`pangolin.snssdk.com` 及其下级域名进入广告组，`tp-pay.snssdk.com`、`i.snssdk.com`、`mcs.snssdk.com` 仍直连。若同时指定了宽泛的广告后缀和更具体的直连域名，后者也不能覆盖先命中的广告规则。请先核对 `ads` 的匹配范围和[开关设置](#修改设置)。
 
 ### 更新与验证
 
 1. 提交到 `main` 后[查看同步结果](https://github.com/whtpao/proxy-config/actions/workflows/netflix.yml)。工作流从上游原始数据重新合并、去重并校验，失败时保留仓库上一版。请勿直接修改 `mrs/` 或 `priority/` 中的生成文件。
-2. Mac 精简版加载 12 份文本清单，iPhone 精简版加载 14 份。公开通用版与 Mac 增强版默认加载 21 份，iPhone 版加载 23 份。各版本另有 23 个 MRS。空分类的清单只含注释。首次升级要重载脚本或方案，随后更新已有清单无需重导脚本。
-3. 等待每 12 小时一次的检查，或手动刷新全部规则集。将域名从某分类移至另一分类时，需一起刷新旧、新清单及相关 MRS。GitHub Raw 可能短暂缓存旧版。建立新连接并检查匹配的 `cv_route_priority-` 规则，例如精简版的 `proxy` 对应 `cv_route_priority-overseas`。
+2. 通用版和 Mac 增强版默认各加载 21 份远程文本清单，iPhone 版额外加载两份通话媒体网段清单，共 23 份。三个版本另各用 23 个 MRS。空分类的清单只含注释。首次从没有优先清单的旧版本升级时，请重新加载脚本或方案。
+3. 在已有分类中增删条目，无需重导脚本。等待每 12 小时一次的检查，或手动刷新全部规则集。跨分类移动域名时，同步刷新新旧清单及相关 MRS。GitHub Raw 可能短暂缓存旧版。建立新连接，检查对应的 `cv_route_priority-` 规则。例如，`proxy` 对应 `cv_route_priority-proxy`，`direct` 对应 `cv_route_priority-direct`。
 4. 优先匹配需要对应清单已经加载。下载失败时可沿用有效缓存。首次下载失败且无缓存时，尚未加载的自定义项无法覆盖原规则，流量可能按本地白名单直连。此时请先检查规则集加载状态。
 
 ## 规则来源与更新
 
-23 个远程规则集（19 个域名集、4 个 IP 集）来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo)。[仓库工作流](../.github/workflows/netflix.yml) 计划每天北京时间 09:30 同步到 [mrs/](mrs/)，校验通过且有变化才提交。脚本和 YAML 片段都从本仓库读取规则，Mihomo 按 `interval: 43200` 每 12 小时检查一次。手动粘贴的脚本或片段需要自行同步版本。
+23 个远程规则集（19 个域名集、4 个 IP 集）来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo)。[仓库工作流](../.github/workflows/netflix.yml) 计划每天北京时间 09:30 同步到 [mrs/](mrs/)，校验通过且有变化才提交。规则方案、脚本和 YAML 片段都从本仓库读取规则，Mihomo 按 `interval: 43200` 每 12 小时检查一次。手动粘贴的脚本或片段需要自行同步版本。
