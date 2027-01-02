@@ -177,6 +177,23 @@ exclude-ads:
 
 </details>
 
+## 提交前的隐私检查
+
+只使用配置的用户可以跳过本节。向本仓库提交改动时，请把节点、订阅、密钥和 SSH 登录资料留在仓库外。私有目录、环境文件、证书私钥等常见文件名已列入 [.gitignore](.gitignore)。
+
+每个新克隆都需要单独安装本地钩子。在仓库根目录核对[检查脚本](.github/scripts/privacy_guard.py)后，用 Python 3 执行以下命令。
+
+```sh
+python3 .github/scripts/privacy_guard.py install
+python3 .github/scripts/privacy_guard.py staged
+```
+
+- 提交前检查 Git 作者和提交者的身份、已暂存的路径及文件内容。请用 `git config --local user.name` 配置公开 GitHub 用户名，用 `git config --local user.email` 配置[对应的 noreply 地址](https://github.com/settings/emails)。
+- 保存提交说明时会再次检查文本。推送前逐条检查新提交，包含中途加入、随后又删除的内容。手动检查当前分支可运行 `python3 .github/scripts/privacy_guard.py audit`。
+- 可选的 `remember` 子命令从标准输入读取每行一个域名或 IPv4 地址，用加盐指纹替换本地地址清单。域名也匹配下级域名。清单仅保存在 `.git/info` 下。请勿输入密码、密钥或订阅链接。
+
+检查在本地离线执行，报错不回显命中值。安装器保留已有的其他钩子。检查脚本更新后请重新安装。钩子不覆盖网页编辑或未安装钩子的客户端，也无法识别所有敏感内容。提交前仍请核对 `git diff --cached`，生成的 MRS 另按规则工作流校验。
+
 ## 数据来源与许可
 
 本仓库的许可见 [Apache-2.0](LICENSE)。第三方规则数据遵循各自的上游许可，见 [MetaCubeX 许可](https://github.com/MetaCubeX/meta-rules-dat/blob/master/LICENSE)。历史版本的通用域名集见 [Loyalsoldier 许可](https://github.com/Loyalsoldier/surge-rules/blob/master/LICENSE) 和 [GPL-3.0 文本](third-party/GPL-3.0.txt)。
